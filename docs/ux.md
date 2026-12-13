@@ -1,0 +1,164 @@
+# UX spec: Agent Console (M1)
+
+Version 1, 2026-12-13. Source of truth for layout, copy and states in `web/`. Changes go through a DECISIONS.md entry.
+
+## 1. Principles
+
+1. The run state is always visible and always announced.
+2. The agent proposes; the human decides. Agent text is labelled "Agent". Facts checked by code are labelled "Checked by policy".
+3. Nothing moves. Reserve space for streaming text, the approval card and status changes.
+4. Every state works by keyboard.
+5. Plain words in the main view. Event names and JSON live in the Trace and Developer views.
+6. Every outcome says whether money moved. In this app it never does: all tools are mocked.
+
+## 2. Layout
+
+Desktop, 1024px and wider: two columns. Main column about two thirds, inspector column about one third.
+
+```text
++--------------------------------------------------------------+
+| Agent Console       [Demo mode]                    [ Ready ] |
++---------------------------------------+----------------------+
+| CASE                                  | [Trace] [Developer]  |
+| Scenario [ Duplicate charge     v ]   |                      |
+| Charge ch_1042 | $48.00 | 12 days ago | 1  run_started       |
+| "I was charged twice."                | 2  model_call        |
+| [ Run ]                               | 3  tool_call         |
++---------------------------------------+ 4  tool_result       |
+| RUN                                   |                      |
+|  Agent: I'll look up the charge...    |                      |
+|  > Looked up charge | ok | 0.4s       |                      |
+|  +-- Needs your decision ----------+  |                      |
+|  | Approve refund?                 |  |                      |
+|  | [Approve $48.00] [Edit] [Reject]|  |                      |
+|  +---------------------------------+  |                      |
++---------------------------------------+----------------------+
+```
+
+Below 1024px: one column with three tabs: Run, Trace, Developer. Minimum supported width is 360px.
+
+Landmarks: header (banner), main (headings "Case" and "Run" as h2), aside (complementary, "Inspector" with tabs Trace and Developer). One h1: "Agent Console".
+
+On desktop the Developer tab is selected by default; the Trace tab is one click away. On mobile the tabs are Run, Trace, Developer, in that order. The sketch above shows the Trace tab as an example.
+
+## 3. States
+
+The status pill shows an icon and text. Color is never the only signal. The primary action slot holds one button at a time; its position never changes.
+
+| State             | Pill text           | Primary slot | Run area                                 | Live region announcement                     | Focus moves to        |
+| ----------------- | ------------------- | ------------ | ---------------------------------------- | -------------------------------------------- | --------------------- |
+| idle              | Ready               | Run          | Hint: "Choose a scenario and press Run." | none                                         | unchanged             |
+| thinking          | Thinking            | Stop         | Spinner row: "Agent is working..."       | "Agent is working."                          | Stop                  |
+| streaming         | Writing             | Stop         | Agent text appends; tool rows appear     | "Agent is responding." (once, not per token) | unchanged             |
+| awaiting_approval | Needs your decision | Stop         | Approval card (section 5)                | "Approval needed: refund of $X on charge Y." | Approval card heading |
+| done              | Done                | Run again    | Outcome summary (section 4)              | "Run complete. <outcome>"                    | Outcome summary       |
+| interrupted       | Stopped             | Retry        | Partial output kept, plus stop notice    | "Run stopped."                               | Retry                 |
+| error             | Failed              | Retry        | Error notice with plain cause            | "Run failed. <cause>"                        | Error notice          |
+
+Rules:
+
+- Run again starts a new run on the same scenario. Retry starts a new run with `retry_of` set to the stopped or failed run.
+- Stop is also available while awaiting approval. It voids the pending approval and shows "Approval cancelled."
+- Interrupted and error notices always state the refund status from the events: "No refund was issued in this run." or "A refund was issued before the run stopped."
+- After an approve or reject decision the state returns to thinking until the next event.
+- Token chunks are never announced. Only state changes are.
+
+## 4. Run area elements
+
+- Agent message: label "Agent", text streams in place. No auto-scroll unless the reader is already at the bottom; otherwise show a "Jump to latest" button.
+- Tool row: a button with aria-expanded. Collapsed: plain-language name ("Looked up charge", "Checked refund policy", "Issued refund (mock)"), status (running, ok, failed) and duration. Expanded: arguments and result as formatted JSON.
+- Failed tool: row shows "Tool failed: <message>". The agent continues.
+- Guard notice (inline, warning icon plus text): "Instruction ignored: text inside a tool result tried to change the task." Also appears in the trace.
+- Outcome summary, one of:
+  - "Refund of $X issued (mock). No real money moved."
+  - "Credit of $X proposed. No real money moved."
+  - "No action taken."
+  - "You rejected the refund. No refund was issued."
+
+## 5. Approval card
+
+Heading (h3, focus target): "Approve refund?" Content in a definition list:
+
+- Customer message
+- Charge: id, total, date
+- Checked by policy: the rule result in plain words, for example "Within 60 days. Refund allowed up to $48.00."
+- Proposed by agent: action and amount
+- Agent's reasoning, labelled "Agent's reasoning (not verified)"
+
+Buttons, left to right:
+
+1. "Approve $X": the amount is in the label. One press.
+2. "Edit amount": reveals a number field (step 0.01), the helper "Maximum allowed: $Y", "Approve edited amount" and "Cancel".
+3. "Reject": reveals an optional reason field (200 characters), "Confirm reject" and "Cancel".
+
+Rules:
+
+- The server decides. If it refuses an edited amount, the card stays open with an inline error: "Not allowed: <reason>." The client may pre-check but never decides.
+- Buttons disable while a decision is submitting. A second press does nothing.
+- After a decision the card collapses to a summary row (focus moves to it):
+  - "You approved a $X refund."
+  - "You changed the refund from $X to $Y and approved it."
+  - "You rejected the refund. Reason: <text or none given>."
+
+## 6. Trace and Developer views
+
+Trace (flat list, newest at the bottom):
+
+- Row: sequence number, time, event type, one-line summary. Rows expand to show the event JSON.
+- An event that fails validation shows a degraded row: "Unreadable event #N (kept, not shown)" with the raw text on expand. Nothing crashes.
+- Token chunks are grouped into one row per model message.
+
+Developer view:
+
+- Current state, last input event, and last transition.
+- The transition table (from, input, to) with the last transition highlighted.
+- A state diagram drawn from the same table.
+
+## 7. Copy
+
+| Where              | Text                                                                   |
+| ------------------ | ---------------------------------------------------------------------- |
+| Demo banner        | "Demo mode: scripted agent. No AI service is called. No real refunds." |
+| Live closed        | "Live model: closed."                                                  |
+| Rate limited       | "Too many runs. Try again in N seconds."                               |
+| Stream cap reached | "The demo is busy. Try again shortly."                                 |
+| Stream dropped     | "Connection lost. Reconnecting..." then resumes from the last event.   |
+| Empty trace        | "No events yet. Start a run."                                          |
+| Scenario hint      | "Each scenario is a scripted case."                                    |
+
+Scenarios in the picker (names final in task 3):
+
+1. Duplicate charge (refund)
+2. Outside the 60-day window (no action or credit)
+3. Tool error
+4. Instruction hidden in a charge note
+5. Agent proposes more than the policy allows
+
+## 8. Keyboard and focus
+
+Tab order: skip link, scenario picker, primary action, run area (tool rows, approval card), inspector tabs, trace or developer content.
+
+- Focus moves as shown in the Focus column of section 3. Elements that receive programmatic focus use `tabindex="-1"` and a visible focus ring.
+- After Approve or Reject, focus goes to the summary row.
+- After Stop, focus goes to Retry. After Retry or Run again, focus goes to Stop.
+- Escape closes the Edit and Reject fields and returns focus to their button.
+- Focus is always visible. Targets are at least 44px tall on touch layouts.
+
+## 9. Motion and loading
+
+- One polite live region for the whole app. No other aria-live regions.
+- Streaming text appends in place without animation. The spinner and any pulse stop under `prefers-reduced-motion`.
+- Reserved space: the run area has a minimum height of 24rem, and the approval card sits in the same flow so its arrival does not shift the header, case card or primary slot.
+- Contrast meets WCAG AA. Light theme only in M1.
+
+## 10. Design tokens and components to vendor
+
+Vendor only what this spec uses. Map the names below to the design system's real tokens when copying.
+
+- Colors: surface, surface-raised, text, text-muted, border, accent, success, warning, danger, focus-ring.
+- Scale: spacing, type sizes, radius.
+- Components: Button (primary, secondary, danger), Badge or status pill, Card, Text field (number and text), Select, Notice (info, warning, error), Disclosure.
+
+## 11. Not in M1
+
+Dark mode, a theme toggle, a timeline trace view, the 30-second recording, internationalization, authentication UI beyond the live-mode passcode placeholder.
