@@ -1,0 +1,16 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "declaration": true,
+    "declarationMap": true,
+    "emitDeclarationOnly": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "rootDir": ".",
+    "outDir": "dist/config-types",
+    "tsBuildInfoFile": "dist/config-types/tsconfig.tsbuildinfo",
+    "types": ["node"]
+  },
+  "include": ["playwright.config.ts", "api/vitest.config.ts", "web/vite.config.ts"]
+}
