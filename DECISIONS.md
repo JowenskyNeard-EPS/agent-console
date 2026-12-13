@@ -18,7 +18,7 @@
 
 - Feature: TypeScript backend instead of Python/FastAPI.
 - What broke: the schedule (Jan 5 deadline vs a new-language learning curve).
-- What changed: The API is TypeScript. Public reasons: the deadline, one schema source for events, and review speed.
+- What changed: The API is TypeScript. Reasons: the deadline, one schema source for events, and review speed.
 - Tradeoff: No Python in this project. The event contract is schema-first so other languages can consume it later.
 
 ## 2026-12-11 — TypeScript 6 over 7
@@ -83,3 +83,10 @@
 - What broke: After `tsc -b`, `vitest run` in `@console/api` executed both `src/app.test.ts` and `dist/app.test.js` (4 results for 2 tests). Vitest 5.1.2 does not exclude `dist` by default. `@console/shared` emits `health.test.js` the same way.
 - What changed: `@console/api` includes only `src/**/*.test.ts`. `@console/shared` runs `vitest run src`.
 - Tradeoff: Compiled test output is not executed. Source tests are.
+
+## 2026-12-13 — Cursor project rules in the repo
+
+- Feature: Cursor project rules.
+- What broke: n/a (pre-build decision)
+- What changed: Standing rules live in .cursor/rules/ (workflow and architecture always on; code style, testing and web UI by path). Code style requires explicit names and plain code.
+- Tradeoff: Prompts stay short and the rules are versioned and reviewable. The repo is public, so the rules are neutral and contain nothing private.

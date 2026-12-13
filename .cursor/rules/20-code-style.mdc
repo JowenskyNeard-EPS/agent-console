@@ -1,0 +1,37 @@
+---
+description: Code style, readability and TypeScript conventions
+globs: "**/*.{ts,tsx}"
+alwaysApply: false
+---
+
+# Readable first
+- Write code a reviewer can understand in one pass. Plain and boring beats clever.
+- If the task seems to need complex code, stop and report it under UNSURE with a simpler alternative.
+
+# Names
+- Full words, no abbreviations. `chargeAmountCents`, not `amt`. `event`, not `ev`. `error`, not `e`.
+- Allowed short forms: id, url, api, db.
+- Callback and loop parameters are named for the item: `toolCall`, `approvalEvent`. Never single letters, never `i` (use `index`).
+- Booleans start with is, has, can or should: `isApproved`, `hasPendingApproval`.
+- Functions start with a verb: `getChargeById`, `isRefundAllowed`, `buildRunSummary`.
+- Put the unit in the name: `amountCents`, `timeoutMs`, `batchIntervalMs`.
+- Use the project's own words for states and events: `awaiting_approval`, `tool_result`, `approval_decided`.
+
+# Simple structure
+- One function, one job. Keep functions around 30 lines or fewer.
+- Three parameters at most. For more, pass one object with named fields.
+- Use early returns instead of nested if blocks. Nest at most two levels deep.
+- No nested ternaries. No chained array pipelines longer than two steps: use named intermediate variables.
+- No clever one-liners: no reduce unless summing, no regex golf, no bitwise tricks, no comma operators.
+- Prefer plain functions and plain objects. Use a class only where an interface implementation needs one (EventStore).
+- No generics, conditional types or mapped types unless the feature needs them. Explain any you add in a comment.
+- Give every exported function an explicit return type.
+- Comments say why, never what. Do not write comments that restate the code.
+
+# Strictness
+- Strict TypeScript. No `any`, no non-null assertions, no `@ts-ignore`, no `eslint-disable`. If one is truly needed, stop and report it under UNSURE.
+- Never loosen a lint rule, a tsconfig option or a Prettier setting to make a check pass. Fix the code.
+- ESM only. Relative imports use the `.js` extension, as the existing files do.
+- Add no new dependency without listing it under UNSURE with its reason; the maintainer installs it.
+- Shared code is consumed through `@console/shared`. Tests alias it to `shared/src/index.ts`, so do not require a prior shared build.
+- Prettier: printWidth 100, single quotes, trailing commas.
