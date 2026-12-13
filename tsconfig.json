@@ -1,0 +1,14 @@
+{
+  "files": [],
+  "compilerOptions": {
+    "rootDir": ".",
+    "types": []
+  },
+  "references": [
+    { "path": "./shared" },
+    { "path": "./api" },
+    { "path": "./web" },
+    { "path": "./e2e" },
+    { "path": "./tsconfig.configs.json" }
+  ]
+}
