@@ -90,3 +90,10 @@
 - What broke: n/a (pre-build decision)
 - What changed: Standing rules live in .cursor/rules/ (workflow and architecture always on; code style, testing and web UI by path). Code style requires explicit names and plain code.
 - Tradeoff: Prompts stay short and the rules are versioned and reviewable. The repo is public, so the rules are neutral and contain nothing private.
+
+## 2026-12-13 — UX spec before UI code
+
+- Feature: UX spec.
+- What broke: n/a (pre-build decision)
+- What changed: docs/ux.md fixes layout, states, copy, focus order and the approval card before any UI is built. Key choices: one primary action slot that never moves; the approval card collapses to a summary after a decision; the agent's reasoning is labelled "not verified"; every outcome states whether money moved; the Developer view is open by default on desktop.
+- Tradeoff: One more step before the UI task. In exchange the UI is built once from a written spec and the approval flow is reviewable on paper.
