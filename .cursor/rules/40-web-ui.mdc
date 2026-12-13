@@ -1,0 +1,13 @@
+---
+description: Web UI conventions
+globs: "web/**"
+alwaysApply: false
+---
+
+- Use semantic HTML, one h1, landmarks, real buttons and labels.
+- Every state in the transition table has a visible and an announced form. Announce changes through a polite live region.
+- Everything works by keyboard. Focus moves predictably after approve, reject, stop and retry.
+- No layout shift: reserve space for streaming text and for the approval card.
+- Colors, spacing and type come from vendored tokens only; no hard-coded values.
+- If docs/ux.md exists, it is the source of truth for layout, copy and states. Do not invent UI that contradicts it.
+- Run the axe e2e check after UI changes.

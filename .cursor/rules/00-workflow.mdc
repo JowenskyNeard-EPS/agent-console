@@ -1,0 +1,33 @@
+---
+description: Hard workflow rules for every task in this repo
+alwaysApply: true
+---
+
+# Git
+- Never run git add, commit, push, stash, checkout, switch or reset. Leave changes uncommitted.
+- If the branch is main, stop and say so. If the tree has unrelated uncommitted changes, stop and report them.
+- One task per branch. No worktrees or debug files in the repo; use /tmp.
+- Commit and PR text: no Co-Authored-By, no session trailers, no "Generated with" footer.
+
+# Processes and installs
+- One heavy command at a time, in the foreground. No background terminals or dev servers left running.
+- Never touch the maintainer's dev servers. Never kill a process you did not start.
+- Never run npm install, npm ci or playwright install. Print the command and stop; the maintainer runs it.
+- Never use --force, --legacy-peer-deps or overrides to resolve a peer conflict. Stop and report it under UNSURE.
+- Docker is not used. Stop and ask if you think you need it.
+- macOS has no `timeout`. Use `perl -e 'alarm shift; exec @ARGV' 1200 <cmd>`.
+- Never restart a slow command. Check on it first.
+- Tests must never attach to a running server (`reuseExistingServer: false`). Use 127.0.0.1, never localhost.
+
+# Secrets and repo hygiene
+- Never read, print or commit .env files, API keys or tokens. Only .env.example is tracked.
+- Keep private planning notes out of the repo, README, rules files and commit text.
+- README uses the `<repo-url>` placeholder, never the real remote URL.
+
+# Decisions log
+- Any real failure (check failed, bug found, dependency conflict) gets a DECISIONS.md entry the same day: Feature / What broke / What changed / Tradeoff, with real details, not a summary.
+
+# Report format (end of every task)
+- 60 lines or fewer. Tables and numbers. No step narration.
+- Sections: files changed, check results, resolved versions (if deps changed), git status, git diff --stat, UNSURE list, suggested commit message, suggested PR message (What / Changes / Notes / Checklist with "CI passes" unticked).
+- Run checks in this order, one at a time: format:check, lint, typecheck, test, build. Run e2e only when the task touches web, api routes or CI.
