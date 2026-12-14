@@ -1,0 +1,320 @@
+import {
+  EVENT_SCHEMA_VERSION,
+  NewEventSchema,
+  parseStoredEvent,
+  TERMINAL_EVENT_TYPES,
+  type NewEvent,
+  type ReadEventResult,
+  type StoredEvent,
+} from '@console/shared';
+import Database from 'better-sqlite3';
+import {
+  InvalidEventError,
+  RunAlreadyExistsError,
+  RunClosedError,
+  RunNotFoundError,
+  type EventStore,
+} from './event-store.js';
+
+const CREATE_EVENTS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS events (
+  run_id TEXT NOT NULL,
+  id INTEGER NOT NULL,
+  at TEXT NOT NULL,
+  v INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  PRIMARY KEY (run_id, id)
+) STRICT
+`;
+
+const REJECT_UPDATE_SQL = `
+CREATE TRIGGER IF NOT EXISTS events_reject_update
+BEFORE UPDATE ON events
+BEGIN
+  SELECT RAISE(ABORT, 'events are append-only');
+END
+`;
+
+const REJECT_DELETE_SQL = `
+CREATE TRIGGER IF NOT EXISTS events_reject_delete
+BEFORE DELETE ON events
+BEGIN
+  SELECT RAISE(ABORT, 'events are append-only');
+END
+`;
+
+const LAST_EVENT_SQL = `
+SELECT id, type
+FROM events
+WHERE run_id = ?
+ORDER BY id DESC
+LIMIT 1
+`;
+
+const READ_EVENTS_SQL = `
+SELECT id, at, v, type, payload
+FROM events
+WHERE run_id = ? AND id > ?
+ORDER BY id
+`;
+
+const RUN_EXISTS_SQL = `
+SELECT id
+FROM events
+WHERE run_id = ?
+LIMIT 1
+`;
+
+const INSERT_EVENT_SQL = `
+INSERT INTO events (run_id, id, at, v, type, payload)
+VALUES (?, ?, ?, ?, ?, ?)
+`;
+
+type LastEventRow = {
+  id: number;
+  type: string;
+};
+
+type StoredEventRow = {
+  id: number;
+  at: string;
+  v: number;
+  type: string;
+  payload: string;
+};
+
+type EventDatabase = Database.Database;
+
+export function createSqliteEventStore(options: {
+  databasePath: string;
+  now?: () => Date;
+}): EventStore {
+  const database = new Database(options.databasePath);
+  const now = options.now ?? defaultNow;
+  return new SqliteEventStore(database, now);
+}
+
+class SqliteEventStore implements EventStore {
+  private readonly database: EventDatabase;
+  private readonly now: () => Date;
+  private readonly appendInTransaction: (runId: string, newEvent: NewEvent) => StoredEvent;
+  private readonly lastEventStatement: Database.Statement<[string], LastEventRow>;
+  private readonly readEventsStatement: Database.Statement<[string, number], StoredEventRow>;
+  private readonly runExistsStatement: Database.Statement<[string], { id: number }>;
+  private readonly insertEventStatement: Database.Statement<
+    [string, number, string, number, string, string]
+  >;
+
+  constructor(database: EventDatabase, now: () => Date) {
+    this.database = database;
+    this.now = now;
+    database.pragma('journal_mode = WAL');
+    database.pragma('busy_timeout = 5000');
+    database.exec(CREATE_EVENTS_TABLE_SQL);
+    database.exec(REJECT_UPDATE_SQL);
+    database.exec(REJECT_DELETE_SQL);
+    this.lastEventStatement = database.prepare<[string], LastEventRow>(LAST_EVENT_SQL);
+    this.readEventsStatement = database.prepare<[string, number], StoredEventRow>(READ_EVENTS_SQL);
+    this.runExistsStatement = database.prepare<[string], { id: number }>(RUN_EXISTS_SQL);
+    this.insertEventStatement =
+      database.prepare<[string, number, string, number, string, string]>(INSERT_EVENT_SQL);
+    this.appendInTransaction = database.transaction(
+      (runId: string, newEvent: NewEvent): StoredEvent => {
+        return this.insertEvent(runId, newEvent);
+      },
+    );
+  }
+
+  appendEvent(runId: string, newEvent: NewEvent): Promise<StoredEvent> {
+    try {
+      const storedEvent = this.appendInTransaction(runId, newEvent);
+      return Promise.resolve(storedEvent);
+    } catch (error) {
+      return rejectWithError(error);
+    }
+  }
+
+  readEvents(runId: string, afterEventId: number): Promise<ReadEventResult[]> {
+    try {
+      const rows = this.readEventsStatement.all(runId, afterEventId);
+      const results: ReadEventResult[] = [];
+      for (const row of rows) {
+        results.push(readStoredEventRow(runId, row));
+      }
+      return Promise.resolve(results);
+    } catch (error) {
+      return rejectWithError(error);
+    }
+  }
+
+  runExists(runId: string): Promise<boolean> {
+    try {
+      const row = this.runExistsStatement.get(runId);
+      return Promise.resolve(row !== undefined);
+    } catch (error) {
+      return rejectWithError(error);
+    }
+  }
+
+  close(): Promise<void> {
+    try {
+      if (this.database.open) {
+        this.database.close();
+      }
+      return Promise.resolve();
+    } catch (error) {
+      return rejectWithError(error);
+    }
+  }
+
+  private insertEvent(runId: string, newEvent: NewEvent): StoredEvent {
+    const validEvent = parseNewEvent(runId, newEvent);
+    const nextEventId = this.allocateEventId(runId, validEvent.type);
+    const storedAt = this.now().toISOString();
+    this.insertEventStatement.run(
+      runId,
+      nextEventId,
+      storedAt,
+      EVENT_SCHEMA_VERSION,
+      validEvent.type,
+      payloadJson(validEvent),
+    );
+    return storedEventFrom(runId, nextEventId, storedAt, validEvent);
+  }
+
+  private allocateEventId(runId: string, eventType: string): number {
+    const lastEvent = this.lastEventStatement.get(runId);
+    if (lastEvent === undefined) {
+      if (eventType !== 'run_started') {
+        throw new RunNotFoundError(runId);
+      }
+      return 1;
+    }
+    if (eventType === 'run_started') {
+      throw new RunAlreadyExistsError(runId);
+    }
+    if (isTerminalEventType(lastEvent.type)) {
+      throw new RunClosedError(runId);
+    }
+    return lastEvent.id + 1;
+  }
+}
+
+function defaultNow(): Date {
+  return new Date();
+}
+
+function rejectWithError(error: unknown): Promise<never> {
+  if (error instanceof Error) {
+    return Promise.reject(error);
+  }
+  return Promise.reject(new Error('Event store operation failed'));
+}
+
+function parseNewEvent(runId: string, newEvent: NewEvent): NewEvent {
+  const parsed = NewEventSchema.safeParse(newEvent);
+  if (!parsed.success) {
+    throw new InvalidEventError(runId, parsed.error.message);
+  }
+  return parsed.data;
+}
+
+function storedEventFrom(
+  runId: string,
+  eventId: number,
+  storedAt: string,
+  newEvent: NewEvent,
+): StoredEvent {
+  const parsed = parseStoredEvent({
+    v: EVENT_SCHEMA_VERSION,
+    runId,
+    id: eventId,
+    at: storedAt,
+    ...newEvent,
+  });
+  if (!parsed.ok) {
+    throw new InvalidEventError(runId, parsed.reason);
+  }
+  return parsed.event;
+}
+
+function isTerminalEventType(eventType: string): boolean {
+  for (const terminalEventType of TERMINAL_EVENT_TYPES) {
+    if (terminalEventType === eventType) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function readStoredEventRow(runId: string, row: StoredEventRow): ReadEventResult {
+  try {
+    return parseStoredEventRow(runId, row);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : 'Unreadable event';
+    return unreadableResult(row.id, row.payload, reason);
+  }
+}
+
+function parseStoredEventRow(runId: string, row: StoredEventRow): ReadEventResult {
+  const payload = parsePayloadObject(row.payload);
+  if (!payload.ok) {
+    return unreadableResult(row.id, row.payload, payload.reason);
+  }
+  const rawEvent = {
+    v: row.v,
+    runId,
+    id: row.id,
+    at: row.at,
+    type: row.type,
+    ...payload.body,
+  };
+  const parsed = parseStoredEvent(rawEvent);
+  if (!parsed.ok) {
+    return unreadableResult(row.id, row.payload, parsed.reason);
+  }
+  return { kind: 'event', event: parsed.event };
+}
+
+function parsePayloadObject(
+  payload: string,
+): { ok: true; body: Record<string, unknown> } | { ok: false; reason: string } {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(payload) as unknown;
+  } catch {
+    return { ok: false, reason: 'Payload is not valid JSON' };
+  }
+  if (!isJsonObject(parsed)) {
+    return { ok: false, reason: 'Payload is not a JSON object' };
+  }
+  return { ok: true, body: parsed };
+}
+
+// Payload keys depend on the event type, so the parsed body is an open record.
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function unreadableResult(eventId: number, rawPayload: string, reason: string): ReadEventResult {
+  return {
+    kind: 'unreadable',
+    unreadable: {
+      id: eventId,
+      rawPayload,
+      reason,
+    },
+  };
+}
+
+// The payload is all fields except type.
+function payloadJson(newEvent: NewEvent): string {
+  const body: Record<string, unknown> = {};
+  for (const [fieldName, fieldValue] of Object.entries(newEvent)) {
+    if (fieldName !== 'type') {
+      body[fieldName] = fieldValue;
+    }
+  }
+  return JSON.stringify(body);
+}

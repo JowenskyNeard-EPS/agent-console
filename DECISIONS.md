@@ -97,3 +97,31 @@
 - What broke: n/a (pre-build decision)
 - What changed: docs/ux.md fixes layout, states, copy, focus order and the approval card before any UI is built. Key choices: one primary action slot that never moves; the approval card collapses to a summary after a decision; the agent's reasoning is labelled "not verified"; every outcome states whether money moved; the Developer view is open by default on desktop.
 - Tradeoff: One more step before the UI task. In exchange the UI is built once from a written spec and the approval flow is reviewable on paper.
+
+## 2026-12-14 — SQLite driver: better-sqlite3 over node:sqlite
+
+- Feature: SQLite driver: better-sqlite3 over node:sqlite
+- What broke: n/a (pre-build decision)
+- What changed: The EventStore uses better-sqlite3 13.x (N-API, Node >= 22). node:sqlite is still Stability 1.1 (active development) on Node 24 and only becomes a release candidate in Node 25.7.
+- Tradeoff: A native module; deploy must use a glibc image (not Alpine) unless verified. The community types package (@types/better-sqlite3) is versioned independently of the driver. The EventStore interface keeps the driver swappable.
+
+## 2026-12-14 — Event store: per-run ids, append-only triggers, validation on read
+
+- Feature: Event store: per-run ids, append-only triggers, validation on read
+- What broke: n/a (pre-build decision)
+- What changed: Event ids count 1..n per run. The database refuses UPDATE and DELETE. Bad rows read back as unreadable entries instead of throwing. The interface is async so a Postgres store can replace the SQLite one without changing callers.
+- Tradeoff: Ids are not globally unique, so the pair (runId, id) is the key. Async wrappers around a synchronous driver add a little noise.
+
+## 2026-12-14 — Prettier on the new event files
+
+- Feature: Event model formatting.
+- What broke: `npm run format:check` failed on `shared/src/events.ts`, `shared/src/events.test.ts`, and `api/src/events/sqlite-event-store.test.ts` before those files matched Prettier's line breaks.
+- What changed: `npx prettier --write` rewrapped those three files. The schemas, store, and tests were not otherwise changed.
+- Tradeoff: The new files follow Prettier's print width.
+
+## 2026-12-14 — Review fixes on the event model
+
+- Feature: Event schemas and SQLite store.
+- What broke: Review found two gaps. An approved decision with a changed amount could be recorded as edited:false, hiding the edit in the audit trail. The store copied every event field by hand in 110 lines, so a new schema field would be silently dropped from storage.
+- What changed: approval_decided now requires edited to match the amount change when approved. The store writes every field except type, and a test round-trips all 11 event types.
+- Tradeoff: One more consistency rule in the schema. The store trusts the validated event shape instead of listing fields.
