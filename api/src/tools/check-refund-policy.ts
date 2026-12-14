@@ -1,4 +1,4 @@
-import { checkRefundPolicy, findCharge } from '@console/shared';
+import { checkRefundPolicy, findCharge, type Charge } from '@console/shared';
 import { z } from 'zod';
 import {
   invalidArguments,
@@ -23,12 +23,20 @@ export const checkRefundPolicyTool: AgentTool = {
     if (charge === undefined) {
       return { ok: false, errorMessage: 'Charge not found' };
     }
+    return refundPolicyResult(charge, context.now);
+  },
+};
+
+function refundPolicyResult(charge: Charge, now: string): ToolResult {
+  try {
     const decision = checkRefundPolicy({
       totalCents: charge.totalCents,
       refundedCents: charge.refundedCents,
       chargedAt: charge.chargedAt,
-      now: context.now,
+      now,
     });
     return { ok: true, output: toJsonValue({ chargeId: charge.chargeId, ...decision }) };
-  },
-};
+  } catch {
+    return { ok: false, errorMessage: 'Charge data is invalid' };
+  }
+}

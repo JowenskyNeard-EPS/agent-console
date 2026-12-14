@@ -174,3 +174,10 @@
 - What broke: Review found three gaps. The api package imported zod without declaring it, so it only worked through hoisting from shared. A hand-copied outcome list could drift from the event schema. A charge dated in the future counted as inside the refund window.
 - What changed: zod is a declared dependency of @console/api at the same range as shared. RunOutcome comes from the shared schema. The policy function throws when chargedAt is after now. The two tools share one JSON helper and shared findCharge.
 - Tradeoff: A malformed charge now fails the tool call instead of being treated as eligible.
+
+## 2026-12-14 — Provider errors are not shown to visitors
+
+- Feature: Run failure text.
+- What broke: Audit found the runner copied the provider's error message into a stored event that the UI shows. A live provider error could carry request details.
+- What changed: The event carries a fixed message. The original error goes to an optional reportError callback.
+- Tradeoff: Visitors see less detail. Debugging relies on the server-side report until logging exists.

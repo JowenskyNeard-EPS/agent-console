@@ -16,6 +16,7 @@ import type { ConversationMessage, ModelProvider, ModelStep } from './model-prov
 
 const TOOL_NOT_AVAILABLE_MESSAGE = 'issue_refund is not available until the approval gate exists.';
 const INCOMPLETE_TURN_MESSAGE = 'The model turn ended without a tool call or a finish step.';
+export const PROVIDER_ERROR_MESSAGE = 'The model provider failed.';
 
 export type RunAgentOptions = {
   runId: string;
@@ -26,6 +27,7 @@ export type RunAgentOptions = {
   signal?: AbortSignal;
   now?: string;
   createCallId?: () => string;
+  reportError?: (error: unknown) => void;
 };
 
 type RunContext = {
@@ -159,6 +161,10 @@ async function executeToolCall(
   context: RunContext,
   toolCall: ToolCallStep,
 ): Promise<'stop' | 'next_turn'> {
+  if (isStopRequested(context.options.signal)) {
+    await appendInterrupted(context.options);
+    return 'stop';
+  }
   await appendToolCall(context.options, toolCall);
   if (isStopRequested(context.options.signal)) {
     await appendInterrupted(context.options);
@@ -345,22 +351,16 @@ async function appendIncompleteTurn(options: RunAgentOptions): Promise<void> {
 }
 
 async function appendProviderError(options: RunAgentOptions, error: unknown): Promise<void> {
+  options.reportError?.(error);
   await appendEvent(options, {
     type: 'run_failed',
     errorCode: 'provider_error',
-    message: messageFromError(error),
+    message: PROVIDER_ERROR_MESSAGE,
   });
 }
 
 function appendEvent(options: RunAgentOptions, event: NewEvent): Promise<StoredEvent> {
   return options.eventStore.appendEvent(options.runId, event);
-}
-
-function messageFromError(error: unknown): string {
-  if (error instanceof Error && error.message.length > 0) {
-    return error.message;
-  }
-  return 'Unknown provider error';
 }
 
 function isStopRequested(signal: AbortSignal | undefined): boolean {

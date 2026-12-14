@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RunClosedError, type EventStore } from '../events/event-store.js';
 import { createSqliteEventStore } from '../events/sqlite-event-store.js';
 import type { ModelProvider, ModelStep } from './model-provider.js';
-import { runAgent, type RunAgentOptions } from './run-agent.js';
+import { PROVIDER_ERROR_MESSAGE, runAgent, type RunAgentOptions } from './run-agent.js';
 import { createScriptedProvider } from './scripted-provider.js';
 
 const outsideWindowTypes = [
@@ -157,7 +157,7 @@ describe('runAgent', () => {
         runId: 'run-abort',
         scenarioId: 'duplicate_charge',
         retryOf: null,
-        eventStore: abortAfterFirstToolResult(store, controller),
+        eventStore: abortAfterEvent(store, controller, 'tool_result'),
       }),
       signal: controller.signal,
     });
@@ -174,42 +174,97 @@ describe('runAgent', () => {
   });
 
   it('records provider_error when streamTurn throws and then closes the run', async () => {
-    await runAgent(
-      scenarioOptions({
+    const reported: unknown[] = [];
+    await runAgent({
+      ...scenarioOptions({
         runId: 'run-throw',
         scenarioId: 'duplicate_charge',
         retryOf: null,
         eventStore: store,
         modelProvider: throwingProvider,
       }),
-    );
+      reportError(error: unknown) {
+        reported.push(error);
+      },
+    });
     const events = await readStoredEvents(store, 'run-throw');
     expect(eventTypes(events)).toEqual(['run_started', 'model_call', 'run_failed']);
-    expect(events.at(-1)).toMatchObject({
-      type: 'run_failed',
-      errorCode: 'provider_error',
-      message: 'The model provider failed',
-    });
+    expectFixedProviderError(events);
+    expect(reported).toEqual([upstreamSecretError]);
     await expect(store.appendEvent('run-throw', lateToken)).rejects.toBeInstanceOf(RunClosedError);
   });
 
   it('records provider_error when the stream throws', async () => {
-    await runAgent(
-      scenarioOptions({
+    const reported: unknown[] = [];
+    await runAgent({
+      ...scenarioOptions({
         runId: 'run-stream-throw',
         scenarioId: 'tool_error',
         retryOf: null,
         eventStore: store,
         modelProvider: streamThrowingProvider,
       }),
-    );
+      reportError(error: unknown) {
+        reported.push(error);
+      },
+    });
     const events = await readStoredEvents(store, 'run-stream-throw');
     expect(eventTypes(events)).toEqual(['run_started', 'model_call', 'run_failed']);
-    expect(events.at(-1)).toMatchObject({
-      type: 'run_failed',
-      errorCode: 'provider_error',
-      message: 'The stream failed',
+    expectFixedProviderError(events);
+    expect(reported).toEqual([upstreamSecretError]);
+  });
+
+  it('closes an unknown scenario with a fixed provider error', async () => {
+    await runAgent(
+      scenarioOptions({
+        runId: 'run-unknown',
+        scenarioId: 'not_a_scenario',
+        retryOf: null,
+        eventStore: store,
+      }),
+    );
+    const events = await readStoredEvents(store, 'run-unknown');
+    expect(eventTypes(events)).toEqual(['run_started', 'run_failed']);
+    expectFixedProviderError(events);
+    await expect(store.appendEvent('run-unknown', lateToken)).rejects.toBeInstanceOf(
+      RunClosedError,
+    );
+  });
+
+  it('interrupts after the first token and stores no tool call', async () => {
+    const controller = new AbortController();
+    await runAgent({
+      ...scenarioOptions({
+        runId: 'run-abort-token',
+        scenarioId: 'duplicate_charge',
+        retryOf: null,
+        eventStore: abortAfterEvent(store, controller, 'token_chunk'),
+      }),
+      signal: controller.signal,
     });
+    const events = await readStoredEvents(store, 'run-abort-token');
+    expect(eventTypes(events)).toEqual([
+      'run_started',
+      'model_call',
+      'token_chunk',
+      'run_interrupted',
+    ]);
+    expect(events.at(-1)).toMatchObject({ type: 'run_interrupted', reason: 'user_stop' });
+    expect(events.some((event) => event.type === 'tool_call')).toBe(false);
+  });
+
+  it('rejects when the third event append fails', async () => {
+    const failingStore = rejectOnAppend(store, 3);
+    await expect(
+      runAgent(
+        scenarioOptions({
+          runId: 'run-store-fail',
+          scenarioId: 'duplicate_charge',
+          retryOf: null,
+          eventStore: failingStore,
+        }),
+      ),
+    ).rejects.toThrow('store append failed');
   });
 
   it('records incomplete_turn when the stream ends without a finish or tool call', async () => {
@@ -246,30 +301,42 @@ const lateToken: NewEvent = {
   text: 'too late',
 };
 
+const upstreamSecretError = new Error('upstream rejected key sk-test-123');
+
 const throwingProvider: ModelProvider = {
   providerName: 'throwing',
   streamTurn(): AsyncIterable<ModelStep> {
-    throw new Error('The model provider failed');
+    throw upstreamSecretError;
   },
 };
 
 const streamThrowingProvider: ModelProvider = {
   providerName: 'stream-throwing',
   streamTurn(): AsyncIterable<ModelStep> {
-    return failingStream('The stream failed');
+    return failingStream(upstreamSecretError);
   },
 };
 
-function failingStream(message: string): AsyncIterable<ModelStep> {
+function failingStream(error: Error): AsyncIterable<ModelStep> {
   return {
     [Symbol.asyncIterator](): AsyncIterator<ModelStep> {
       return {
         next(): Promise<IteratorResult<ModelStep>> {
-          return Promise.reject(new Error(message));
+          return Promise.reject(error);
         },
       };
     },
   };
+}
+
+function expectFixedProviderError(events: StoredEvent[]): void {
+  const lastEvent = events.at(-1);
+  if (lastEvent === undefined || lastEvent.type !== 'run_failed') {
+    throw new Error('Expected run_failed');
+  }
+  expect(lastEvent.errorCode).toBe('provider_error');
+  expect(lastEvent.message).toBe(PROVIDER_ERROR_MESSAGE);
+  expect(lastEvent.message).not.toContain('sk-test');
 }
 
 const textOnlyProvider: ModelProvider = {
@@ -305,16 +372,42 @@ function sequentialCallIds(): () => string {
   };
 }
 
-function abortAfterFirstToolResult(inner: EventStore, controller: AbortController): EventStore {
+function abortAfterEvent(
+  inner: EventStore,
+  controller: AbortController,
+  eventType: NewEvent['type'],
+): EventStore {
   let hasAborted = false;
   return {
     async appendEvent(runId: string, event: NewEvent): Promise<StoredEvent> {
       const stored = await inner.appendEvent(runId, event);
-      if (!hasAborted && event.type === 'tool_result') {
+      if (!hasAborted && event.type === eventType) {
         hasAborted = true;
         controller.abort();
       }
       return stored;
+    },
+    readEvents(runId: string, afterEventId: number) {
+      return inner.readEvents(runId, afterEventId);
+    },
+    runExists(runId: string) {
+      return inner.runExists(runId);
+    },
+    close() {
+      return inner.close();
+    },
+  };
+}
+
+function rejectOnAppend(inner: EventStore, failingCall: number): EventStore {
+  let callCount = 0;
+  return {
+    appendEvent(runId: string, event: NewEvent): Promise<StoredEvent> {
+      callCount += 1;
+      if (callCount === failingCall) {
+        return Promise.reject(new Error('store append failed'));
+      }
+      return inner.appendEvent(runId, event);
     },
     readEvents(runId: string, afterEventId: number) {
       return inner.readEvents(runId, afterEventId);

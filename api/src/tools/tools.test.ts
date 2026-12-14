@@ -68,6 +68,18 @@ describe('check_refund_policy', () => {
     });
   });
 
+  it('returns invalid charge data when now is before chargedAt', () => {
+    const charge = findCharge('ch_1042');
+    if (charge === undefined) {
+      throw new Error('Missing charge ch_1042');
+    }
+    const earlierNow = new Date(Date.parse(charge.chargedAt) - 1000).toISOString();
+    expect(checkRefundPolicyTool.execute({ chargeId: 'ch_1042' }, { now: earlierNow })).toEqual({
+      ok: false,
+      errorMessage: 'Charge data is invalid',
+    });
+  });
+
   it('rejects amountCents supplied by the caller', () => {
     const result = checkRefundPolicyTool.execute(
       { chargeId: 'ch_1042', amountCents: 4800 },
