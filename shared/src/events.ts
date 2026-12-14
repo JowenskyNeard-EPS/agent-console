@@ -13,7 +13,19 @@ const envelopeFields = {
 
 const amountCentsSchema = z.number().int().nonnegative();
 
-const toolNameSchema = z.enum(['lookup_charge', 'check_refund_policy', 'issue_refund']);
+export const ToolNameSchema = z.enum(['lookup_charge', 'check_refund_policy', 'issue_refund']);
+export type ToolName = z.infer<typeof ToolNameSchema>;
+
+export const JsonValueSchema = z.json();
+export type JsonValue = z.infer<typeof JsonValueSchema>;
+
+export const RunOutcomeSchema = z.enum([
+  'refund_issued',
+  'credit_proposed',
+  'no_action',
+  'rejected_by_human',
+]);
+export type RunOutcome = z.infer<typeof RunOutcomeSchema>;
 
 const runStartedBodyFields = {
   type: z.literal('run_started'),
@@ -38,16 +50,16 @@ const tokenChunkBodyFields = {
 const toolCallBodyFields = {
   type: z.literal('tool_call'),
   callId: z.string(),
-  toolName: toolNameSchema,
-  arguments: z.record(z.string(), z.json()),
+  toolName: ToolNameSchema,
+  arguments: z.record(z.string(), JsonValueSchema),
 };
 
 const toolResultBodyFields = {
   type: z.literal('tool_result'),
   callId: z.string(),
-  toolName: toolNameSchema,
+  toolName: ToolNameSchema,
   ok: z.boolean(),
-  output: z.json().nullable(),
+  output: JsonValueSchema.nullable(),
   errorMessage: z.string().nullable(),
 };
 
@@ -85,7 +97,7 @@ const runFailedBodyFields = {
 
 const runCompletedBodyFields = {
   type: z.literal('run_completed'),
-  outcome: z.enum(['refund_issued', 'credit_proposed', 'no_action', 'rejected_by_human']),
+  outcome: RunOutcomeSchema,
   summary: z.string(),
 };
 

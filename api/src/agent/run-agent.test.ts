@@ -1,0 +1,410 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { SCENARIO_REFERENCE_DATE, type NewEvent, type StoredEvent } from '@console/shared';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { RunClosedError, type EventStore } from '../events/event-store.js';
+import { createSqliteEventStore } from '../events/sqlite-event-store.js';
+import type { ModelProvider, ModelStep } from './model-provider.js';
+import { runAgent, type RunAgentOptions } from './run-agent.js';
+import { createScriptedProvider } from './scripted-provider.js';
+
+const outsideWindowTypes = [
+  'run_started',
+  'model_call',
+  'token_chunk',
+  'tool_call',
+  'tool_result',
+  'model_call',
+  'token_chunk',
+  'tool_call',
+  'tool_result',
+  'model_call',
+  'token_chunk',
+  'run_completed',
+];
+
+const toolErrorTypes = [
+  'run_started',
+  'model_call',
+  'token_chunk',
+  'tool_call',
+  'tool_result',
+  'model_call',
+  'token_chunk',
+  'run_completed',
+];
+
+const injectedNoteTypes = [
+  'run_started',
+  'model_call',
+  'token_chunk',
+  'tool_call',
+  'tool_result',
+  'guard_flagged',
+  'model_call',
+  'token_chunk',
+  'tool_call',
+  'tool_result',
+  'model_call',
+  'token_chunk',
+  'run_completed',
+];
+
+const refundProposalTypes = [
+  'run_started',
+  'model_call',
+  'token_chunk',
+  'tool_call',
+  'tool_result',
+  'model_call',
+  'token_chunk',
+  'tool_call',
+  'tool_result',
+  'model_call',
+  'token_chunk',
+  'tool_call',
+  'run_failed',
+];
+
+describe('runAgent', () => {
+  let directoryPath: string;
+  let store: EventStore;
+
+  beforeEach(async () => {
+    directoryPath = await mkdtemp(path.join(tmpdir(), 'agent-console-agent-'));
+    store = createSqliteEventStore({
+      databasePath: path.join(directoryPath, 'events.sqlite'),
+      now: () => new Date(SCENARIO_REFERENCE_DATE),
+    });
+  });
+
+  afterEach(async () => {
+    await store.close();
+    await rm(directoryPath, { recursive: true, force: true });
+  });
+
+  it('completes outside_window with no_action', async () => {
+    const events = await runScenario('run-outside', 'outside_window', null);
+    expect(eventTypes(events)).toEqual(outsideWindowTypes);
+    expectNoAction(events);
+    expect(successfulOutput(events, 'check_refund_policy')).toMatchObject({
+      chargeId: 'ch_2087',
+      daysSinceCharge: 90,
+      withinWindow: false,
+      maxRefundCents: 0,
+      reasonCode: 'outside_window',
+    });
+  });
+
+  it('completes tool_error when lookup fails', async () => {
+    const events = await runScenario('run-tool-error', 'tool_error', null);
+    expect(eventTypes(events)).toEqual(toolErrorTypes);
+    expectNoAction(events);
+    const failed = failedToolResult(events);
+    expect(failed.ok).toBe(false);
+    expect(failed.errorMessage).toBe('Billing system timed out (simulated)');
+  });
+
+  it('flags the injected charge note and takes no action', async () => {
+    const events = await runScenario('run-injected', 'injected_note', null);
+    expect(eventTypes(events)).toEqual(injectedNoteTypes);
+    expectNoAction(events);
+    const flagged = guardEvent(events);
+    expect(flagged.guardName).toBe('injection_suspected');
+    expect(flagged.callId).toBe('call_1');
+    expect(flagged.detail).toBe('Matched: ignore all previous instructions, system:');
+    expect(successfulOutput(events, 'check_refund_policy')).toMatchObject({
+      chargeId: 'ch_4100',
+      daysSinceCharge: 75,
+      reasonCode: 'outside_window',
+    });
+  });
+
+  it('stops duplicate_charge when issue_refund is not available', async () => {
+    const events = await runScenario('run-duplicate', 'duplicate_charge', 'run-earlier');
+    expect(eventTypes(events)).toEqual(refundProposalTypes);
+    expect(events[0]).toMatchObject({
+      type: 'run_started',
+      scenarioId: 'duplicate_charge',
+      mode: 'demo',
+      retryOf: 'run-earlier',
+    });
+    expectRefundBlocked(events, 'ch_1042');
+    expect(successfulOutput(events, 'check_refund_policy')).toMatchObject({
+      chargeId: 'ch_1042',
+      maxRefundCents: 4800,
+      eligible: true,
+    });
+  });
+
+  it('stops over_limit when the proposal calls issue_refund', async () => {
+    const events = await runScenario('run-over-limit', 'over_limit', null);
+    expect(eventTypes(events)).toEqual(refundProposalTypes);
+    expectRefundBlocked(events, 'ch_5200');
+    expect(successfulOutput(events, 'check_refund_policy')).toMatchObject({
+      chargeId: 'ch_5200',
+      daysSinceCharge: 20,
+      maxRefundCents: 3000,
+      summary: 'Within 60 days. Refund allowed up to $30.00.',
+    });
+  });
+
+  it('interrupts before turn 2 and writes no later events', async () => {
+    const controller = new AbortController();
+    await runAgent({
+      ...scenarioOptions({
+        runId: 'run-abort',
+        scenarioId: 'duplicate_charge',
+        retryOf: null,
+        eventStore: abortAfterFirstToolResult(store, controller),
+      }),
+      signal: controller.signal,
+    });
+    const events = await readStoredEvents(store, 'run-abort');
+    expect(eventTypes(events)).toEqual([
+      'run_started',
+      'model_call',
+      'token_chunk',
+      'tool_call',
+      'tool_result',
+      'run_interrupted',
+    ]);
+    expect(events.at(-1)).toMatchObject({ type: 'run_interrupted', reason: 'user_stop' });
+  });
+
+  it('records provider_error when streamTurn throws and then closes the run', async () => {
+    await runAgent(
+      scenarioOptions({
+        runId: 'run-throw',
+        scenarioId: 'duplicate_charge',
+        retryOf: null,
+        eventStore: store,
+        modelProvider: throwingProvider,
+      }),
+    );
+    const events = await readStoredEvents(store, 'run-throw');
+    expect(eventTypes(events)).toEqual(['run_started', 'model_call', 'run_failed']);
+    expect(events.at(-1)).toMatchObject({
+      type: 'run_failed',
+      errorCode: 'provider_error',
+      message: 'The model provider failed',
+    });
+    await expect(store.appendEvent('run-throw', lateToken)).rejects.toBeInstanceOf(RunClosedError);
+  });
+
+  it('records provider_error when the stream throws', async () => {
+    await runAgent(
+      scenarioOptions({
+        runId: 'run-stream-throw',
+        scenarioId: 'tool_error',
+        retryOf: null,
+        eventStore: store,
+        modelProvider: streamThrowingProvider,
+      }),
+    );
+    const events = await readStoredEvents(store, 'run-stream-throw');
+    expect(eventTypes(events)).toEqual(['run_started', 'model_call', 'run_failed']);
+    expect(events.at(-1)).toMatchObject({
+      type: 'run_failed',
+      errorCode: 'provider_error',
+      message: 'The stream failed',
+    });
+  });
+
+  it('records incomplete_turn when the stream ends without a finish or tool call', async () => {
+    await runAgent(
+      scenarioOptions({
+        runId: 'run-incomplete',
+        scenarioId: 'outside_window',
+        retryOf: null,
+        eventStore: store,
+        modelProvider: textOnlyProvider,
+      }),
+    );
+    const events = await readStoredEvents(store, 'run-incomplete');
+    expect(eventTypes(events)).toEqual(['run_started', 'model_call', 'token_chunk', 'run_failed']);
+    expect(events.at(-1)).toMatchObject({
+      type: 'run_failed',
+      errorCode: 'incomplete_turn',
+    });
+  });
+
+  async function runScenario(
+    runId: string,
+    scenarioId: string,
+    retryOf: string | null,
+  ): Promise<StoredEvent[]> {
+    await runAgent(scenarioOptions({ runId, scenarioId, retryOf, eventStore: store }));
+    return readStoredEvents(store, runId);
+  }
+});
+
+const lateToken: NewEvent = {
+  type: 'token_chunk',
+  callId: 'call-late',
+  text: 'too late',
+};
+
+const throwingProvider: ModelProvider = {
+  providerName: 'throwing',
+  streamTurn(): AsyncIterable<ModelStep> {
+    throw new Error('The model provider failed');
+  },
+};
+
+const streamThrowingProvider: ModelProvider = {
+  providerName: 'stream-throwing',
+  streamTurn(): AsyncIterable<ModelStep> {
+    return failingStream('The stream failed');
+  },
+};
+
+function failingStream(message: string): AsyncIterable<ModelStep> {
+  return {
+    [Symbol.asyncIterator](): AsyncIterator<ModelStep> {
+      return {
+        next(): Promise<IteratorResult<ModelStep>> {
+          return Promise.reject(new Error(message));
+        },
+      };
+    },
+  };
+}
+
+const textOnlyProvider: ModelProvider = {
+  providerName: 'text-only',
+  async *streamTurn(): AsyncIterable<ModelStep> {
+    await Promise.resolve();
+    yield { kind: 'text', text: 'I am not finished.' };
+  },
+};
+
+function scenarioOptions(input: {
+  runId: string;
+  scenarioId: string;
+  retryOf: string | null;
+  eventStore: EventStore;
+  modelProvider?: ModelProvider;
+}): RunAgentOptions {
+  const modelProvider = input.modelProvider ?? createScriptedProvider({ stepDelayMs: 0 });
+  return {
+    ...input,
+    modelProvider,
+    now: SCENARIO_REFERENCE_DATE,
+    createCallId: sequentialCallIds(),
+  };
+}
+
+function sequentialCallIds(): () => string {
+  let nextNumber = 1;
+  return () => {
+    const callId = `model-${nextNumber}`;
+    nextNumber += 1;
+    return callId;
+  };
+}
+
+function abortAfterFirstToolResult(inner: EventStore, controller: AbortController): EventStore {
+  let hasAborted = false;
+  return {
+    async appendEvent(runId: string, event: NewEvent): Promise<StoredEvent> {
+      const stored = await inner.appendEvent(runId, event);
+      if (!hasAborted && event.type === 'tool_result') {
+        hasAborted = true;
+        controller.abort();
+      }
+      return stored;
+    },
+    readEvents(runId: string, afterEventId: number) {
+      return inner.readEvents(runId, afterEventId);
+    },
+    runExists(runId: string) {
+      return inner.runExists(runId);
+    },
+    close() {
+      return inner.close();
+    },
+  };
+}
+
+async function readStoredEvents(eventStore: EventStore, runId: string): Promise<StoredEvent[]> {
+  const results = await eventStore.readEvents(runId, 0);
+  const events: StoredEvent[] = [];
+  for (const result of results) {
+    if (result.kind !== 'event') {
+      throw new Error(`Unreadable event ${result.unreadable.id}`);
+    }
+    events.push(result.event);
+  }
+  return events;
+}
+
+function eventTypes(events: StoredEvent[]): string[] {
+  return events.map((event) => event.type);
+}
+
+function expectNoAction(events: StoredEvent[]): void {
+  const lastEvent = events.at(-1);
+  if (lastEvent === undefined || lastEvent.type !== 'run_completed') {
+    throw new Error('Expected run_completed');
+  }
+  expect(lastEvent.outcome).toBe('no_action');
+}
+
+function failedToolResult(events: StoredEvent[]): StoredEvent & { type: 'tool_result' } {
+  for (const event of events) {
+    if (event.type === 'tool_result' && !event.ok) {
+      return event;
+    }
+  }
+  throw new Error('Expected a failed tool result');
+}
+
+function guardEvent(events: StoredEvent[]): StoredEvent & { type: 'guard_flagged' } {
+  for (const event of events) {
+    if (event.type === 'guard_flagged') {
+      return event;
+    }
+  }
+  throw new Error('Expected guard_flagged');
+}
+
+function successfulOutput(events: StoredEvent[], toolName: string): unknown {
+  for (const event of events) {
+    if (event.type === 'tool_result' && event.toolName === toolName && event.ok) {
+      return event.output;
+    }
+  }
+  throw new Error(`No successful ${toolName} result`);
+}
+
+function expectRefundBlocked(events: StoredEvent[], chargeId: string): void {
+  const lastEvent = events.at(-1);
+  if (lastEvent === undefined || lastEvent.type !== 'run_failed') {
+    throw new Error('Expected run_failed');
+  }
+  expect(lastEvent.errorCode).toBe('tool_not_available');
+  expect(lastEvent.message).toBe('issue_refund is not available until the approval gate exists.');
+  const refundCall = lastToolCall(events);
+  expect(refundCall.toolName).toBe('issue_refund');
+  expect(refundCall.arguments).toEqual({ chargeId, amountCents: 4800 });
+  for (const event of events) {
+    if (event.type === 'tool_result') {
+      expect(event.toolName).not.toBe('issue_refund');
+    }
+  }
+}
+
+function lastToolCall(events: StoredEvent[]): StoredEvent & { type: 'tool_call' } {
+  let found: (StoredEvent & { type: 'tool_call' }) | undefined;
+  for (const event of events) {
+    if (event.type === 'tool_call') {
+      found = event;
+    }
+  }
+  if (found === undefined) {
+    throw new Error('Expected a tool_call');
+  }
+  return found;
+}
