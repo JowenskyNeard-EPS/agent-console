@@ -125,3 +125,59 @@
 - What broke: Review found two gaps. An approved decision with a changed amount could be recorded as edited:false, hiding the edit in the audit trail. The store copied every event field by hand in 110 lines, so a new schema field would be silently dropped from storage.
 - What changed: approval_decided now requires edited to match the amount change when approved. The store writes every field except type, and a test round-trips all 11 event types.
 - Tradeoff: One more consistency rule in the schema. The store trusts the validated event shape instead of listing fields.
+
+## 2026-12-14 — Scenarios use a fixed reference date
+
+- Feature: Scenarios use a fixed reference date
+- What broke: n/a (pre-build decision)
+- What changed: Demo runs use SCENARIO_REFERENCE_DATE as now, so the 60-day window never drifts.
+- Tradeoff: Dates in the demo are not today's date.
+
+## 2026-12-14 — issue_refund fails closed until the approval gate exists
+
+- Feature: issue_refund fails closed until the approval gate exists
+- What broke: n/a (pre-build decision)
+- What changed: The runner records the tool call and fails the run; it never executes unknown tools.
+- Tradeoff: Two scenarios end in run_failed until task 7 replaces this.
+
+## 2026-12-14 — Injection guard is a tripwire, not the defense
+
+- Feature: Injection guard is a tripwire, not the defense
+- What broke: n/a (pre-build decision)
+- What changed: A phrase list flags suspicious tool output in the trace.
+- Tradeoff: Easy to evade; the real protection is server-side policy plus human approval.
+
+## 2026-12-14 — Prettier on the scripted agent files
+
+- Feature: Scripted agent formatting.
+- What broke: `npm run format:check` failed on `api/src/agent/run-agent.ts`, `api/src/agent/scripted-provider.ts`, `api/src/agent/scripted-provider.test.ts`, `api/src/agent/scripted-scenarios.ts`, `api/src/tools/check-refund-policy.ts`, and `shared/src/charges.test.ts` before those files matched Prettier's line breaks.
+- What changed: `npx prettier --write` rewrapped those six files only. The logic was not otherwise changed.
+- Tradeoff: The new files follow Prettier's print width.
+
+## 2026-12-14 — Stream-throw test cannot be an empty generator
+
+- Feature: Provider error when the model stream throws.
+- What broke: `npm run lint` reported `require-yield` at `api/src/agent/run-agent.test.ts` line 257. The throwing-stream provider was an `async` generator that rejected before any `yield`.
+- What changed: `streamTurn` returns an async iterator whose `next()` rejects with `The stream failed`. The runner still records `provider_error` from that rejection.
+- Tradeoff: The test iterable is a small hand-written iterator. The `require-yield` rule stays on.
+
+## 2026-12-14 — Abort test must pass the signal it aborts
+
+- Feature: Stop a demo run before the second model turn.
+- What broke: The interrupt test aborted an `AbortController` that `runAgent` never received. The run continued through `issue_refund` and ended in `run_failed` instead of `run_interrupted`.
+- What changed: The test passes `controller.signal` into `runAgent`. The runner already checks `signal.aborted` before each model turn and before each tool call.
+- Tradeoff: The test wrapper still aborts from the event store, after the first `tool_result` is stored.
+
+## 2026-12-14 — Review fixes on the scripted agent
+
+- Feature: Scripted agent tools and policy.
+- What broke: Review found three gaps. The api package imported zod without declaring it, so it only worked through hoisting from shared. A hand-copied outcome list could drift from the event schema. A charge dated in the future counted as inside the refund window.
+- What changed: zod is a declared dependency of @console/api at the same range as shared. RunOutcome comes from the shared schema. The policy function throws when chargedAt is after now. The two tools share one JSON helper and shared findCharge.
+- Tradeoff: A malformed charge now fails the tool call instead of being treated as eligible.
+
+## 2026-12-14 — Provider errors are not shown to visitors
+
+- Feature: Run failure text.
+- What broke: Audit found the runner copied the provider's error message into a stored event that the UI shows. A live provider error could carry request details.
+- What changed: The event carries a fixed message. The original error goes to an optional reportError callback.
+- Tradeoff: Visitors see less detail. Debugging relies on the server-side report until logging exists.
