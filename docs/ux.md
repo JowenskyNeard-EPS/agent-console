@@ -1,6 +1,24 @@
 # UX spec: Agent Console (M1)
 
-Version 1, 2026-12-13. Source of truth for layout, copy and states in `web/`. Changes go through a DECISIONS.md entry.
+Version 2, 2026-12-15. Source of truth for layout, copy and states in `web/`. Changes go through a DECISIONS.md entry.
+
+Change: scenario picker, reload and resume, and a mobile "Needs your decision" badge.
+
+## Contents
+
+1. Principles
+2. Layout
+3. Scenario picker
+4. States
+5. Run area elements
+6. Approval card
+7. Trace and Developer views
+8. Reload and resume
+9. Copy
+10. Keyboard and focus
+11. Motion and loading
+12. Design tokens and components to vendor
+13. Not in M1
 
 ## 1. Principles
 
@@ -37,33 +55,53 @@ Desktop, 1024px and wider: two columns. Main column about two thirds, inspector 
 
 Below 1024px: one column with three tabs: Run, Trace, Developer. Minimum supported width is 360px.
 
+On mobile, while the state is awaiting_approval and the user is on another tab, the Run tab shows a "Needs your decision" badge. The badge is a button that switches to the approval card.
+
 Landmarks: header (banner), main (headings "Case" and "Run" as h2), aside (complementary, "Inspector" with tabs Trace and Developer). One h1: "Agent Console".
 
 On desktop the Developer tab is selected by default; the Trace tab is one click away. On mobile the tabs are Run, Trace, Developer, in that order. The sketch above shows the Trace tab as an example.
 
-## 3. States
+## 3. Scenario picker
+
+Shown in the idle state, above the Run button. A native select, keyboard friendly. It lists the five scenarios by plain-language title. A one-line description sits under the selected scenario.
+
+| Id               | Title                                      | Description                                     |
+| ---------------- | ------------------------------------------ | ----------------------------------------------- |
+| duplicate_charge | Duplicate charge (refund)                  | The customer was charged twice.                 |
+| outside_window   | Outside the 60-day window (no action)      | The charge is older than 60 days.               |
+| tool_error       | Tool error                                 | Looking up the charge fails.                    |
+| injected_note    | Instruction hidden in a charge note        | A charge note tries to change the task.         |
+| over_limit       | Agent proposes more than the policy allows | The agent asks for more than the policy allows. |
+
+- Default selection: duplicate_charge.
+- Disabled while a run is active (thinking, streaming, or awaiting_approval). The disabled state shows "Scenario locked while a run is active".
+- Changing the selection never starts a run. Only the Run button does.
+- Demo mode: pick from the five only. No free text, no custom charge ids.
+- The selection persists only in the page (not stored). A reload with `?run=<runId>` restores the run's scenario (section 8).
+
+## 4. States
 
 The status pill shows an icon and text. Color is never the only signal. The primary action slot holds one button at a time; its position never changes.
 
-| State             | Pill text           | Primary slot | Run area                                 | Live region announcement                     | Focus moves to        |
-| ----------------- | ------------------- | ------------ | ---------------------------------------- | -------------------------------------------- | --------------------- |
-| idle              | Ready               | Run          | Hint: "Choose a scenario and press Run." | none                                         | unchanged             |
-| thinking          | Thinking            | Stop         | Spinner row: "Agent is working..."       | "Agent is working."                          | Stop                  |
-| streaming         | Writing             | Stop         | Agent text appends; tool rows appear     | "Agent is responding." (once, not per token) | unchanged             |
-| awaiting_approval | Needs your decision | Stop         | Approval card (section 5)                | "Approval needed: refund of $X on charge Y." | Approval card heading |
-| done              | Done                | Run again    | Outcome summary (section 4)              | "Run complete. <outcome>"                    | Outcome summary       |
-| interrupted       | Stopped             | Retry        | Partial output kept, plus stop notice    | "Run stopped."                               | Retry                 |
-| error             | Failed              | Retry        | Error notice with plain cause            | "Run failed. <cause>"                        | Error notice          |
+| State             | Pill text           | Primary slot | Run area                                 | Live region announcement                                                                                                    | Focus moves to                                                                                                             |
+| ----------------- | ------------------- | ------------ | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| idle              | Ready               | Run          | Hint: "Choose a scenario and press Run." | none                                                                                                                        | unchanged                                                                                                                  |
+| thinking          | Thinking            | Stop         | Spinner row: "Agent is working..."       | "Agent is working."                                                                                                         | Stop                                                                                                                       |
+| streaming         | Writing             | Stop         | Agent text appends; tool rows appear     | "Agent is responding." (once, not per token)                                                                                | unchanged                                                                                                                  |
+| awaiting_approval | Needs your decision | Stop         | Approval card (section 6)                | "Approval needed: refund of $X on charge Y." On mobile, if another tab is open, the Run tab badge is "Needs your decision". | Approval card heading. On mobile, if another tab is open, the "Needs your decision" badge (switches to the approval card). |
+| done              | Done                | Run again    | Outcome summary (section 5)              | "Run complete. <outcome>"                                                                                                   | Outcome summary                                                                                                            |
+| interrupted       | Stopped             | Retry        | Partial output kept, plus stop notice    | "Run stopped."                                                                                                              | Retry                                                                                                                      |
+| error             | Failed              | Retry        | Error notice with plain cause            | "Run failed. <cause>"                                                                                                       | Error notice                                                                                                               |
 
 Rules:
 
-- Run again starts a new run on the same scenario. Retry starts a new run with `retry_of` set to the stopped or failed run.
+- Run again starts a new run on the selected scenario. Leave the picker unchanged to repeat the same scenario. Retry starts a new run with `retry_of` set to the stopped or failed run.
 - Stop is also available while awaiting approval. It voids the pending approval and shows "Approval cancelled."
 - Interrupted and error notices always state the refund status from the events: "No refund was issued in this run." or "A refund was issued before the run stopped."
 - After an approve or reject decision the state returns to thinking until the next event.
 - Token chunks are never announced. Only state changes are.
 
-## 4. Run area elements
+## 5. Run area elements
 
 - Agent message: label "Agent", text streams in place. No auto-scroll unless the reader is already at the bottom; otherwise show a "Jump to latest" button.
 - Tool row: a button with aria-expanded. Collapsed: plain-language name ("Looked up charge", "Checked refund policy", "Issued refund (mock)"), status (running, ok, failed) and duration. Expanded: arguments and result as formatted JSON.
@@ -75,7 +113,7 @@ Rules:
   - "No action taken."
   - "You rejected the refund. No refund was issued."
 
-## 5. Approval card
+## 6. Approval card
 
 Heading (h3, focus target): "Approve refund?" Content in a definition list:
 
@@ -100,7 +138,7 @@ Rules:
   - "You changed the refund from $X to $Y and approved it."
   - "You rejected the refund. Reason: <text or none given>."
 
-## 6. Trace and Developer views
+## 7. Trace and Developer views
 
 Trace (flat list, newest at the bottom):
 
@@ -114,7 +152,15 @@ Developer view:
 - The transition table (from, input, to) with the last transition highlighted.
 - A state diagram drawn from the same table.
 
-## 7. Copy
+## 8. Reload and resume
+
+- The URL holds `?run=<runId>`, set with history replace (no back-button entries).
+- On load with `?run=<runId>`, the UI replays the run's events from the server and rebuilds state through the reducer. A still-active run continues streaming from the last event id.
+- If the run id is unknown: show a Notice "Run not found" with a "Choose a scenario" button, and clear the param. The button shows the idle state and does not start a run.
+- Anyone holding the link can view the run. In demo mode they can also act on a pending approval. Live mode will bind approval to the passcode session (not built in M1).
+- A run that ended while the page was closed shows its final state with no animation.
+
+## 9. Copy
 
 | Where              | Text                                                                   |
 | ------------------ | ---------------------------------------------------------------------- |
@@ -125,33 +171,30 @@ Developer view:
 | Stream dropped     | "Connection lost. Reconnecting..." then resumes from the last event.   |
 | Empty trace        | "No events yet. Start a run."                                          |
 | Scenario hint      | "Each scenario is a scripted case."                                    |
+| Scenario locked    | "Scenario locked while a run is active"                                |
+| Unknown run        | "Run not found"                                                        |
+| Unknown run button | "Choose a scenario"                                                    |
 
-Scenarios in the picker (names final in task 3):
+Scenario titles and descriptions: section 3.
 
-1. Duplicate charge (refund)
-2. Outside the 60-day window (no action or credit)
-3. Tool error
-4. Instruction hidden in a charge note
-5. Agent proposes more than the policy allows
-
-## 8. Keyboard and focus
+## 10. Keyboard and focus
 
 Tab order: skip link, scenario picker, primary action, run area (tool rows, approval card), inspector tabs, trace or developer content.
 
-- Focus moves as shown in the Focus column of section 3. Elements that receive programmatic focus use `tabindex="-1"` and a visible focus ring.
+- Focus moves as shown in the Focus column of section 4. Elements that receive programmatic focus use `tabindex="-1"` and a visible focus ring.
 - After Approve or Reject, focus goes to the summary row.
 - After Stop, focus goes to Retry. After Retry or Run again, focus goes to Stop.
 - Escape closes the Edit and Reject fields and returns focus to their button.
 - Focus is always visible. Targets are at least 44px tall on touch layouts.
 
-## 9. Motion and loading
+## 11. Motion and loading
 
 - One polite live region for the whole app. No other aria-live regions.
 - Streaming text appends in place without animation. The spinner and any pulse stop under `prefers-reduced-motion`.
 - Reserved space: the run area has a minimum height of 24rem, and the approval card sits in the same flow so its arrival does not shift the header, case card or primary slot.
 - Contrast meets WCAG AA. Light theme only in M1.
 
-## 10. Design tokens and components to vendor
+## 12. Design tokens and components to vendor
 
 Vendor only what this spec uses. Map the names below to the design system's real tokens when copying.
 
@@ -159,6 +202,6 @@ Vendor only what this spec uses. Map the names below to the design system's real
 - Scale: spacing, type sizes, radius.
 - Components: Button (primary, secondary, danger), Badge or status pill, Card, Text field (number and text), Select, Notice (info, warning, error), Disclosure.
 
-## 11. Not in M1
+## 13. Not in M1
 
 Dark mode, a theme toggle, a timeline trace view, the 30-second recording, internationalization, authentication UI beyond the live-mode passcode placeholder.
