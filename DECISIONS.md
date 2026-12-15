@@ -181,3 +181,10 @@
 - What broke: Audit found the runner copied the provider's error message into a stored event that the UI shows. A live provider error could carry request details.
 - What changed: The event carries a fixed message. The original error goes to an optional reportError callback.
 - Tradeoff: Visitors see less detail. Debugging relies on the server-side report until logging exists.
+
+## 2026-12-15 — UX spec v2: scenario picker, reload and resume
+
+- Feature: UX spec update before building the UI.
+- What broke: n/a (spec gaps found while planning task 5): no way to choose a scenario, no defined behavior on reload, no mobile cue for a pending approval.
+- What changed: Added the scenario picker, reload and resume rules, and the mobile "Needs your decision" badge.
+- Tradeoff: Shareable run links mean anyone with a demo link can act on that run's approval. Acceptable for a scripted demo with no real side effects.
