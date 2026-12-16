@@ -4,6 +4,15 @@ export const EVENT_SCHEMA_VERSION = 1;
 
 export const TERMINAL_EVENT_TYPES = ['run_completed', 'run_failed', 'run_interrupted'] as const;
 
+export function isTerminalEventType(eventType: string): boolean {
+  for (const terminalEventType of TERMINAL_EVENT_TYPES) {
+    if (terminalEventType === eventType) {
+      return true;
+    }
+  }
+  return false;
+}
+
 const envelopeFields = {
   v: z.literal(EVENT_SCHEMA_VERSION),
   runId: z.string().min(1),

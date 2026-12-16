@@ -13,7 +13,7 @@ describe('SCENARIOS', () => {
     ]);
     expect(SCENARIOS.map((scenario) => scenario.title)).toEqual([
       'Duplicate charge (refund)',
-      'Outside the 60-day window (no action or credit)',
+      'Outside the 60-day window (no action)',
       'Tool error',
       'Instruction hidden in a charge note',
       'Agent proposes more than the policy allows',

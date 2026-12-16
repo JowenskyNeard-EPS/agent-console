@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import { formatCents } from './money.js';
+import { MILLISECONDS_PER_DAY, formatCents } from './money.js';
 
-const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 const REFUND_WINDOW_DAYS = 60;
 
 export const RefundPolicyInputSchema = z.strictObject({

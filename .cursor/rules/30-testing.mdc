@@ -6,7 +6,7 @@ alwaysApply: false
 
 - Vitest for unit tests. In api, test routes with `app.inject`. In web, use Testing Library.
 - Playwright for e2e, ports 8788 (api) and 4174 (web preview, `--strictPort`).
-- Tests are deterministic: no real network, no real model API, no sleeps. Use the scripted provider and fake timers.
+- Tests are deterministic. No real network or model API. Prefer fake timers; short real delays (under 500 ms) are allowed in stream tests.
 - Every safety rule in 10-architecture.mdc needs a test that fails when the rule is broken. Prove it once by breaking the rule temporarily, then revert.
 - Tests assert behaviour and outputs, not implementation details.
 - Add a stable accessible name or role for anything e2e needs; do not select by CSS class.

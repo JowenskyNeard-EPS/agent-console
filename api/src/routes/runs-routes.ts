@@ -1,7 +1,8 @@
 import {
-  SCENARIOS,
   StartRunRequestSchema,
   StartRunResponseSchema,
+  StopRunResponseSchema,
+  hasScenario,
   type StartRunRequest,
 } from '@console/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -33,7 +34,7 @@ async function handleStartRun(
     sendApiError(reply, 400, 'invalid_request');
     return;
   }
-  if (!isKnownScenario(startRequest.scenarioId)) {
+  if (!hasScenario(startRequest.scenarioId)) {
     sendApiError(reply, 400, 'unknown_scenario');
     return;
   }
@@ -61,15 +62,6 @@ function readStartRequest(body: unknown): StartRunRequest | undefined {
     return undefined;
   }
   return parsed.data;
-}
-
-function isKnownScenario(scenarioId: string): boolean {
-  for (const scenario of SCENARIOS) {
-    if (scenario.scenarioId === scenarioId) {
-      return true;
-    }
-  }
-  return false;
 }
 
 async function isUnknownRetry(
@@ -102,6 +94,6 @@ async function handleStopRun(
     sendApiError(reply, 409, 'run_not_active');
     return;
   }
-  const body = StartRunResponseSchema.parse({ runId });
+  const body = StopRunResponseSchema.parse({ runId });
   await reply.code(202).send(body);
 }

@@ -5,11 +5,12 @@ import {
   type JsonValue,
   type NewEvent,
   type RunOutcome,
+  type Scenario,
   type StoredEvent,
   type ToolName,
 } from '@console/shared';
 import type { EventStore } from '../events/event-store.js';
-import type { AgentTool, ToolResult } from '../tools/tool.js';
+import type { AgentTool, ToolContext, ToolResult } from '../tools/tool.js';
 import { getTool } from '../tools/registry.js';
 import { findInjectionSignals } from './injection-guard.js';
 import type { ConversationMessage, ModelProvider, ModelStep } from './model-provider.js';
@@ -34,6 +35,7 @@ type RunContext = {
   options: RunAgentOptions;
   messages: ConversationMessage[];
   now: string;
+  chargeId: string;
 };
 
 type ToolCallStep = {
@@ -51,19 +53,26 @@ type ToolAttempt = { isThrown: false; result: ToolResult } | { isThrown: true; e
 
 export async function runAgent(options: RunAgentOptions): Promise<void> {
   await appendRunStarted(options);
-  let customerMessage: string;
-  try {
-    customerMessage = getScenario(options.scenarioId).customerMessage;
-  } catch (error) {
-    await appendProviderError(options, error);
+  const scenario = await readScenario(options);
+  if (scenario === undefined) {
     return;
   }
   const context: RunContext = {
     options,
-    messages: [{ role: 'user', text: customerMessage }],
+    messages: [{ role: 'user', text: scenario.customerMessage }],
     now: options.now ?? SCENARIO_REFERENCE_DATE,
+    chargeId: scenario.chargeId,
   };
   await runTurns(context);
+}
+
+async function readScenario(options: RunAgentOptions): Promise<Scenario | undefined> {
+  try {
+    return getScenario(options.scenarioId);
+  } catch (error) {
+    await appendProviderError(options, error);
+    return undefined;
+  }
 }
 
 async function runTurns(context: RunContext): Promise<void> {
@@ -147,14 +156,26 @@ async function applyModelStep(
     return executeToolCall(context, modelStep);
   }
   if (modelStep.kind === 'finish') {
-    await appendCompleted(context.options, modelStep.outcome, modelStep.summary);
-    return 'stop';
+    return acceptModelFinish(context.options, modelStep.outcome, modelStep.summary);
   }
   return rejectUnknownStep(modelStep);
 }
 
 function rejectUnknownStep(modelStep: never): never {
   throw new Error(`Unexpected model step ${JSON.stringify(modelStep)}`);
+}
+
+async function acceptModelFinish(
+  options: RunAgentOptions,
+  outcome: RunOutcome,
+  summary: string,
+): Promise<'stop'> {
+  if (outcome === 'no_action' || outcome === 'credit_proposed') {
+    await appendCompleted(options, outcome, summary);
+    return 'stop';
+  }
+  await appendProviderError(options, new Error('Model finished with a disallowed outcome'));
+  return 'stop';
 }
 
 async function executeToolCall(
@@ -175,7 +196,10 @@ async function executeToolCall(
     await appendToolUnavailable(context.options);
     return 'stop';
   }
-  const attempt = runTool(tool, toolCall.arguments, context.now);
+  const attempt = runTool(tool, toolCall.arguments, {
+    now: context.now,
+    chargeId: context.chargeId,
+  });
   if (attempt.isThrown) {
     await appendProviderError(context.options, attempt.error);
     return 'stop';
@@ -187,10 +211,10 @@ async function executeToolCall(
 function runTool(
   tool: AgentTool,
   toolArguments: Record<string, JsonValue>,
-  now: string,
+  toolContext: ToolContext,
 ): ToolAttempt {
   try {
-    return { isThrown: false, result: tool.execute(toolArguments, { now }) };
+    return { isThrown: false, result: tool.execute(toolArguments, toolContext) };
   } catch (error) {
     return { isThrown: true, error };
   }

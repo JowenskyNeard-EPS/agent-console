@@ -216,6 +216,32 @@ describe('sqlite event store', () => {
     expect(trailingEvent.text).toBe('still here');
   });
 
+  it('keeps the row envelope when the payload repeats id and runId', async () => {
+    await store.appendEvent('run-real', runStarted);
+    const secondConnection = new Database(databasePath);
+    const payload = JSON.stringify({
+      callId: 'call-1',
+      text: 'kept',
+      id: 7,
+      runId: 'other',
+    });
+    try {
+      secondConnection
+        .prepare('INSERT INTO events (run_id, id, at, v, type, payload) VALUES (?, ?, ?, ?, ?, ?)')
+        .run('run-real', 2, '2026-12-14T12:00:00.000Z', 1, 'token_chunk', payload);
+    } finally {
+      secondConnection.close();
+    }
+    const readBack = await store.readEvents('run-real', 0);
+    const storedEvent = readableEvent(readBack[1]);
+    expect(storedEvent.id).toBe(2);
+    expect(storedEvent.runId).toBe('run-real');
+    if (storedEvent.type !== 'token_chunk') {
+      throw new Error('Expected a token_chunk event');
+    }
+    expect(storedEvent.text).toBe('kept');
+  });
+
   it('reads the same events after the file is closed and reopened', async () => {
     const storedEvent = await store.appendEvent('run-1', runStarted);
     await store.appendEvent('run-1', modelCall);

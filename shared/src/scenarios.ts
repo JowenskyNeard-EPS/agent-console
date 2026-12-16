@@ -15,7 +15,7 @@ const scenarioDrafts = [
   },
   {
     scenarioId: 'outside_window',
-    title: 'Outside the 60-day window (no action or credit)',
+    title: 'Outside the 60-day window (no action)',
     chargeId: 'ch_2087',
   },
   {
@@ -37,13 +37,25 @@ const scenarioDrafts = [
 
 export const SCENARIOS: Scenario[] = loadScenarios();
 
+export function hasScenario(scenarioId: string): boolean {
+  return findScenario(scenarioId) !== undefined;
+}
+
 export function getScenario(scenarioId: string): Scenario {
+  const scenario = findScenario(scenarioId);
+  if (scenario === undefined) {
+    throw new Error(`Unknown scenario ${scenarioId}`);
+  }
+  return scenario;
+}
+
+function findScenario(scenarioId: string): Scenario | undefined {
   for (const scenario of SCENARIOS) {
     if (scenario.scenarioId === scenarioId) {
       return scenario;
     }
   }
-  throw new Error(`Unknown scenario ${scenarioId}`);
+  return undefined;
 }
 
 function loadScenarios(): Scenario[] {

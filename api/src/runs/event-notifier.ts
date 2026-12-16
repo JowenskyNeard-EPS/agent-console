@@ -84,7 +84,7 @@ function waitForRunEvents(watches: Map<string, RunWatch>, wait: WaitRequest): Pr
       isSettled = true;
       clearTimeout(timer);
       watch.listeners.delete(finish);
-      if (watch.listeners.size === 0) {
+      if (watch.listeners.size === 0 && watches.get(wait.runId) === watch) {
         watches.delete(wait.runId);
       }
       wait.signal?.removeEventListener('abort', finish);

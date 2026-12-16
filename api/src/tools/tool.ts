@@ -5,6 +5,7 @@ export type ToolResult = { ok: true; output: JsonValue } | { ok: false; errorMes
 
 export type ToolContext = {
   now: string;
+  chargeId: string;
 };
 
 export type AgentTool = {

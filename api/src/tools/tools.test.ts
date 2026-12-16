@@ -5,7 +5,7 @@ import { SIMULATED_BILLING_TIMEOUT_CHARGE_ID, lookupChargeTool } from './lookup-
 import { getTool } from './registry.js';
 import type { ToolContext } from './tool.js';
 
-const context: ToolContext = { now: SCENARIO_REFERENCE_DATE };
+const context: ToolContext = { now: SCENARIO_REFERENCE_DATE, chargeId: 'ch_1042' };
 
 describe('lookup_charge', () => {
   it('returns the fixture charge', () => {
@@ -25,8 +25,9 @@ describe('lookup_charge', () => {
   });
 
   it('fails ch_3000 with the simulated billing timeout', () => {
+    const timeoutContext: ToolContext = { now: SCENARIO_REFERENCE_DATE, chargeId: 'ch_3000' };
     expect(SIMULATED_BILLING_TIMEOUT_CHARGE_ID).toBe('ch_3000');
-    expect(lookupChargeTool.execute({ chargeId: 'ch_3000' }, context)).toEqual({
+    expect(lookupChargeTool.execute({ chargeId: 'ch_3000' }, timeoutContext)).toEqual({
       ok: false,
       errorMessage: 'Billing system timed out (simulated)',
     });
@@ -74,7 +75,12 @@ describe('check_refund_policy', () => {
       throw new Error('Missing charge ch_1042');
     }
     const earlierNow = new Date(Date.parse(charge.chargedAt) - 1000).toISOString();
-    expect(checkRefundPolicyTool.execute({ chargeId: 'ch_1042' }, { now: earlierNow })).toEqual({
+    expect(
+      checkRefundPolicyTool.execute(
+        { chargeId: 'ch_1042' },
+        { now: earlierNow, chargeId: 'ch_1042' },
+      ),
+    ).toEqual({
       ok: false,
       errorMessage: 'Charge data is invalid',
     });
@@ -91,6 +97,22 @@ describe('check_refund_policy', () => {
     }
     expect(result.errorMessage).toContain('Invalid arguments:');
     expect(result.errorMessage).toContain('amountCents');
+  });
+});
+
+describe('scenario charge scope', () => {
+  it('returns charge not found for another charge and still serves ch_1042', () => {
+    const scopedContext: ToolContext = { now: SCENARIO_REFERENCE_DATE, chargeId: 'ch_1042' };
+    expect(lookupChargeTool.execute({ chargeId: 'ch_4100' }, scopedContext)).toEqual({
+      ok: false,
+      errorMessage: 'Charge not found',
+    });
+    expect(checkRefundPolicyTool.execute({ chargeId: 'ch_4100' }, scopedContext)).toEqual({
+      ok: false,
+      errorMessage: 'Charge not found',
+    });
+    expect(lookupChargeTool.execute({ chargeId: 'ch_1042' }, scopedContext).ok).toBe(true);
+    expect(checkRefundPolicyTool.execute({ chargeId: 'ch_1042' }, scopedContext).ok).toBe(true);
   });
 });
 

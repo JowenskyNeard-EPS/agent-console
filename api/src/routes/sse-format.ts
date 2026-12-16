@@ -1,5 +1,5 @@
 import {
-  TERMINAL_EVENT_TYPES,
+  isTerminalEventType,
   type ReadEventResult,
   type StoredEvent,
   type UnreadableEvent,
@@ -25,10 +25,10 @@ function formatRunEvent(event: StoredEvent): string {
   return `id: ${event.id}\nevent: run_event\ndata: ${data}\n\n`;
 }
 
-// The stored reason can quote the bad payload. Callers only learn the id.
+// Callers only learn the id. The id line advances Last-Event-ID past this row.
 function formatUnreadableEvent(unreadable: UnreadableEvent): string {
   const data = JSON.stringify({ id: unreadable.id });
-  return `event: unreadable\ndata: ${data}\n\n`;
+  return `id: ${unreadable.id}\nevent: unreadable\ndata: ${data}\n\n`;
 }
 
 export function formatStreamError(): string {
@@ -42,15 +42,6 @@ export function formatHeartbeat(): string {
 export function hasTerminalEvent(results: ReadEventResult[]): boolean {
   for (const result of results) {
     if (result.kind === 'event' && isTerminalEventType(result.event.type)) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function isTerminalEventType(eventType: string): boolean {
-  for (const terminalEventType of TERMINAL_EVENT_TYPES) {
-    if (terminalEventType === eventType) {
       return true;
     }
   }

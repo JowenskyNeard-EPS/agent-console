@@ -1,6 +1,12 @@
 import { findCharge } from '@console/shared';
 import { z } from 'zod';
-import { invalidArguments, toJsonValue, type AgentTool, type ToolResult } from './tool.js';
+import {
+  invalidArguments,
+  toJsonValue,
+  type AgentTool,
+  type ToolContext,
+  type ToolResult,
+} from './tool.js';
 
 export const SIMULATED_BILLING_TIMEOUT_CHARGE_ID = 'ch_3000';
 
@@ -12,10 +18,13 @@ const lookupChargeArgumentsSchema = z.strictObject({
 
 export const lookupChargeTool: AgentTool = {
   toolName: 'lookup_charge',
-  execute(toolArguments: unknown): ToolResult {
+  execute(toolArguments: unknown, context: ToolContext): ToolResult {
     const parsed = lookupChargeArgumentsSchema.safeParse(toolArguments);
     if (!parsed.success) {
       return invalidArguments(parsed.error);
+    }
+    if (parsed.data.chargeId !== context.chargeId) {
+      return { ok: false, errorMessage: 'Charge not found' };
     }
     if (parsed.data.chargeId === SIMULATED_BILLING_TIMEOUT_CHARGE_ID) {
       return { ok: false, errorMessage: BILLING_TIMEOUT_MESSAGE };

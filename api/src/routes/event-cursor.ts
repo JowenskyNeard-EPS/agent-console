@@ -1,7 +1,7 @@
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
-const cursorQuerySchema = z.object({
+const cursorQuerySchema = z.strictObject({
   after: z.string().optional(),
 });
 

@@ -1,3 +1,5 @@
+export const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+
 export function formatCents(cents: number): string {
   const isNegative = cents < 0;
   const absoluteCents = Math.abs(cents);
