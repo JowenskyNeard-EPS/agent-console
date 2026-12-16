@@ -237,3 +237,10 @@
 - What broke: Review found that a browser EventSource reconnects after every server close. After a terminal event it would reconnect forever.
 - What changed: A reconnect with a cursor at or past the terminal event gets 204 No Content. The notifier also drops empty watch entries.
 - Tradeoff: The client must still close on stream_error, which has no event id and cannot be detected by the server.
+
+## 2026-12-16 — One notes file for every coding agent
+
+- Feature: AGENTS.md project notes.
+- What broke: n/a (pre-build decision). Rules lived in Cursor rules and chat, so a fresh agent session started without project context.
+- What changed: AGENTS.md holds a short index (layout, commands, never-break rules, status). CLAUDE.md points to it so there is one source. DECISIONS.md stays the detailed log.
+- Tradeoff: The Status section can go stale. The workflow rule makes updating it part of finishing a task.

@@ -26,6 +26,7 @@ alwaysApply: true
 
 # Decisions log
 - Any real failure (check failed, bug found, dependency conflict) gets a DECISIONS.md entry the same day: Feature / What broke / What changed / Tradeoff, with real details, not a summary.
+- When a task finishes, update the Status section of AGENTS.md in the same branch.
 
 # Report format (end of every task)
 - 60 lines or fewer. Tables and numbers. No step narration.
