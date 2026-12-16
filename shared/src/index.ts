@@ -32,3 +32,11 @@ export {
   type RefundReasonCode,
 } from './refund-policy.js';
 export { SCENARIOS, getScenario, type Scenario } from './scenarios.js';
+export {
+  ApiErrorSchema,
+  StartRunRequestSchema,
+  StartRunResponseSchema,
+  type ApiError,
+  type StartRunRequest,
+  type StartRunResponse,
+} from './runs-api.js';
