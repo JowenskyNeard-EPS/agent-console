@@ -1,0 +1,160 @@
+import type { StoredEvent } from '@console/shared';
+import { useRef, type ReactElement, type RefObject } from 'react';
+import { Button } from '../components/Button.js';
+import { Disclosure } from '../components/Disclosure.js';
+import type { AgentMessageView } from '../state/run-copy.js';
+import type { RunUiState } from '../state/run-state.js';
+import type { ToolRowView } from '../state/tool-rows.js';
+import { IDLE_HINT, JUMP_TO_LATEST, WORKING_TEXT } from './labels.js';
+import { RunStatus } from './run-status.js';
+import type { SessionNotice } from './useRunSession.js';
+import { usePinnedScroll } from './usePinnedScroll.js';
+
+type RunAreaProps = {
+  state: RunUiState;
+  messages: AgentMessageView[];
+  toolRows: ToolRowView[];
+  guardText: string | null;
+  outcomeText: string | null;
+  failureText: string | null;
+  refundText: string;
+  approvalCancelled: boolean;
+  approval: (StoredEvent & { type: 'approval_requested' }) | null;
+  customerMessage: string;
+  chargeLabel: string;
+  isReconnecting: boolean;
+  notice: SessionNotice;
+  outcomeRef: RefObject<HTMLParagraphElement | null>;
+  errorRef: RefObject<HTMLDivElement | null>;
+  approvalRef: RefObject<HTMLHeadingElement | null>;
+};
+
+export function RunArea(props: RunAreaProps): ReactElement {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  const scroll = usePinnedScroll(scrollKeyFor(props), scrollerRef, endRef);
+  return (
+    <div
+      className="run-area"
+      ref={scrollerRef}
+      onScroll={scroll.onScroll}
+      tabIndex={0}
+      aria-label="Run log"
+    >
+      <RunLog state={props.state} messages={props.messages} toolRows={props.toolRows} />
+      <RunStatus
+        state={props.state}
+        guardText={props.guardText}
+        outcomeText={props.outcomeText}
+        failureText={props.failureText}
+        refundText={props.refundText}
+        approvalCancelled={props.approvalCancelled}
+        approval={props.approval}
+        customerMessage={props.customerMessage}
+        chargeLabel={props.chargeLabel}
+        isReconnecting={props.isReconnecting}
+        notice={props.notice}
+        outcomeRef={props.outcomeRef}
+        errorRef={props.errorRef}
+        approvalRef={props.approvalRef}
+      />
+      {scroll.showJump ? (
+        <Button variant="secondary" onClick={scroll.jumpToLatest}>
+          {JUMP_TO_LATEST}
+        </Button>
+      ) : null}
+      <div ref={endRef} />
+    </div>
+  );
+}
+
+function scrollKeyFor(props: RunAreaProps): string {
+  const text = props.messages.map((message) => message.text).join('');
+  return `${text}|${props.toolRows.length}|${props.state}`;
+}
+
+function RunLog(props: {
+  state: RunUiState;
+  messages: AgentMessageView[];
+  toolRows: ToolRowView[];
+}): ReactElement {
+  return (
+    <>
+      <WorkingRow state={props.state} hasMessages={props.messages.length > 0} />
+      <AgentLines messages={props.messages} />
+      <ToolList rows={props.toolRows} />
+    </>
+  );
+}
+
+function WorkingRow({
+  state,
+  hasMessages,
+}: {
+  state: RunUiState;
+  hasMessages: boolean;
+}): ReactElement | null {
+  if (state === 'idle' && !hasMessages) {
+    return <p>{IDLE_HINT}</p>;
+  }
+  if (state !== 'thinking') {
+    return null;
+  }
+  return (
+    <p className="working-row">
+      <span className="spinner" aria-hidden="true" />
+      {WORKING_TEXT}
+    </p>
+  );
+}
+
+function AgentLines({ messages }: { messages: AgentMessageView[] }): ReactElement {
+  return (
+    <>
+      {messages.map((message) => (
+        <p key={message.callId} className="agent-line">
+          <span className="agent-label">Agent</span>
+          <span>{message.text}</span>
+        </p>
+      ))}
+    </>
+  );
+}
+
+function ToolList({ rows }: { rows: ToolRowView[] }): ReactElement {
+  return (
+    <>
+      {rows.map((row) => (
+        <Disclosure key={row.callId} summary={<ToolSummary row={row} />}>
+          <ToolJson row={row} />
+        </Disclosure>
+      ))}
+    </>
+  );
+}
+
+function ToolJson({ row }: { row: ToolRowView }): ReactElement {
+  return (
+    <div className="stack">
+      <p className="muted">Arguments</p>
+      <pre>{row.argumentsJson}</pre>
+      {row.resultJson === null ? null : (
+        <>
+          <p className="muted">Result</p>
+          <pre>{row.resultJson}</pre>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ToolSummary({ row }: { row: ToolRowView }): ReactElement {
+  return (
+    <span className="tool-summary">
+      <span>{row.label}</span>
+      <span>{row.statusText}</span>
+      {row.durationText === null ? null : <span>{row.durationText}</span>}
+      {row.failureText === null ? null : <span>{row.failureText}</span>}
+    </span>
+  );
+}

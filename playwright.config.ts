@@ -27,6 +27,8 @@ export default defineConfig({
       env: {
         PORT: '8788',
         HOST: '127.0.0.1',
+        DATABASE_PATH: 'test-results/e2e-events.sqlite',
+        SCRIPT_STEP_DELAY_MS: '20',
       },
     },
     {

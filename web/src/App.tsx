@@ -1,7 +1,6 @@
-export function App() {
-  return (
-    <main>
-      <h1>Agent Console</h1>
-    </main>
-  );
+import type { ReactElement } from 'react';
+import { Console } from './console/Console.js';
+
+export function App(): ReactElement {
+  return <Console />;
 }

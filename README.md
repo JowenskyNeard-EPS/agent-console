@@ -58,7 +58,6 @@ PORT=9000 npm run dev -w @console/api
 | `docs/repo-settings.md`    | GitHub settings                                           |
 | `docs/runbook.md`          | Operational checklists                                    |
 | `docs/ux.md`               | UX spec for layout, copy, and states                      |
-| `DECISIONS.md`             | Decision log                                              |
 | `VENDORED.md`              | Vendored-file register                                    |
 | `.github/workflows/ci.yml` | `verify` and `e2e`                                        |
 
