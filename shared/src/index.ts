@@ -7,6 +7,7 @@ export {
   StoredEventSchema,
   TERMINAL_EVENT_TYPES,
   ToolNameSchema,
+  isTerminalEventType,
   parseStoredEvent,
   type JsonValue,
   type NewEvent,
@@ -16,7 +17,7 @@ export {
   type ToolName,
   type UnreadableEvent,
 } from './events.js';
-export { formatCents } from './money.js';
+export { MILLISECONDS_PER_DAY, formatCents } from './money.js';
 export {
   CHARGE_FIXTURES,
   ChargeSchema,
@@ -31,12 +32,15 @@ export {
   type RefundPolicyResult,
   type RefundReasonCode,
 } from './refund-policy.js';
-export { SCENARIOS, getScenario, type Scenario } from './scenarios.js';
+export { SCENARIOS, getScenario, hasScenario, type Scenario } from './scenarios.js';
 export {
   ApiErrorSchema,
+  MAX_ID_LENGTH,
   StartRunRequestSchema,
   StartRunResponseSchema,
+  StopRunResponseSchema,
   type ApiError,
   type StartRunRequest,
   type StartRunResponse,
+  type StopRunResponse,
 } from './runs-api.js';

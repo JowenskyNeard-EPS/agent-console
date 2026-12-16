@@ -19,6 +19,9 @@ export const checkRefundPolicyTool: AgentTool = {
     if (!parsed.success) {
       return invalidArguments(parsed.error);
     }
+    if (parsed.data.chargeId !== context.chargeId) {
+      return { ok: false, errorMessage: 'Charge not found' };
+    }
     const charge = findCharge(parsed.data.chargeId);
     if (charge === undefined) {
       return { ok: false, errorMessage: 'Charge not found' };

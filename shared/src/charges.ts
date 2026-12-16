@@ -1,6 +1,5 @@
 import { z } from 'zod';
-
-const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
+import { MILLISECONDS_PER_DAY } from './money.js';
 
 export const SCENARIO_REFERENCE_DATE = '2026-12-14T12:00:00.000Z';
 

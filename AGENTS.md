@@ -48,6 +48,8 @@ Merged:
 - Scripted agent with mocked read tools
 - Run start, stream and stop routes
 
+On `fix/foundation-review` (not merged): foundation review fixes for error bodies, model outcomes, tool scope, store reads, and stream ids.
+
 Next:
 
 - UI

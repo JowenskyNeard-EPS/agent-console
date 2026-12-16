@@ -68,6 +68,21 @@ describe('event stream safety', () => {
     expect(unreadable?.data).toBe(JSON.stringify({ id: 1 }));
   });
 
+  it('does not replay an unreadable row after reconnect', async () => {
+    running = await openApp({ eventStore: createUnreadableStore() });
+    const first = await readRunStream(await openEvents(running.baseUrl, 'run-unreadable'));
+    const unreadable = first.messages.find((message) => message.event === 'unreadable');
+    expect(unreadable?.data).toBe(JSON.stringify({ id: 1 }));
+    expect(unreadable?.id).toBe('1');
+    const second = await readRunStream(
+      await openEvents(running.baseUrl, 'run-unreadable', {
+        lastEventId: unreadable?.id ?? '0',
+      }),
+    );
+    const replayed = second.messages.some((message) => message.event === 'unreadable');
+    expect(replayed).toBe(false);
+  });
+
   it('closes an open stream and aborts the active run', async () => {
     const owned = await createTempSqlite();
     directoryPath = owned.directoryPath;

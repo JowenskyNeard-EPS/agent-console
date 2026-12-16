@@ -244,3 +244,17 @@
 - What broke: n/a (pre-build decision). Rules lived in Cursor rules and chat, so a fresh agent session started without project context.
 - What changed: AGENTS.md holds a short index (layout, commands, never-break rules, status). CLAUDE.md points to it so there is one source. DECISIONS.md stays the detailed log.
 - Tradeoff: The Status section can go stale. The workflow rule makes updating it part of finishing a task.
+
+## 2026-12-16 — Independent review of the foundation
+
+- Feature: Foundation review before the UI.
+- What broke: A second model reviewed shared/ and api/. Findings: Fastify's default handler returned raw exception text to clients; the runner stored the model's own run outcome, so a model could record refund_issued without approval; tools accepted any charge id from the model; stored-row parsing let payload fields override the envelope; unreadable stream messages had no id so reconnects replayed them; docs and one scenario title disagreed with the code.
+- What changed: One error handler with fixed bodies; the runner accepts only no_action and credit_proposed from a model; tools are scoped to the scenario's charge; envelope wins on read; synchronous FULL and immediate transactions; unreadable messages carry an id; duplicates removed; docs fixed.
+- Tradeoff: Fixed error bodies hide detail from clients, so debugging relies on server logs. Deferred on purpose: insert-order trigger and approval rules (task 7), step cap and abort signal to the provider (task 9), restart sweep for runs left open (task 6), schema version map (before the first bump), stream backpressure.
+
+## 2026-12-16 — Over-long run ids bypassed the error handler
+
+- Feature: Input caps and fixed error bodies.
+- What broke: `npm test` failed `rejects an over-long run id` with status 414. Fastify's default `maxParamLength` is 100, and that rejection writes the raw URL. It does not call `setErrorHandler`. `npm run typecheck` also failed because `setErrorHandler` types its error as `unknown`, not `FastifyError`.
+- What changed: `routerOptions.maxParamLength` is 256 so a 101-character run id reaches the schema and returns `invalid_request`. The top-level option is deprecated. `frameworkErrors` uses the same fixed body when the router still rejects the path. The client-error check reads `statusCode` from an unknown value.
+- Tradeoff: A path longer than 256 characters is still rejected before the route, and the client only sees `invalid_request`.

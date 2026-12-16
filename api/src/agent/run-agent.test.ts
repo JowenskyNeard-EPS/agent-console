@@ -1,7 +1,12 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { SCENARIO_REFERENCE_DATE, type NewEvent, type StoredEvent } from '@console/shared';
+import {
+  SCENARIO_REFERENCE_DATE,
+  type NewEvent,
+  type RunOutcome,
+  type StoredEvent,
+} from '@console/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RunClosedError, type EventStore } from '../events/event-store.js';
 import { createSqliteEventStore } from '../events/sqlite-event-store.js';
@@ -285,6 +290,16 @@ describe('runAgent', () => {
     });
   });
 
+  it('does not store refund_issued or rejected_by_human from the model', async () => {
+    await expectDisallowedFinish(store, 'run-refund-issued', 'refund_issued');
+    await expectDisallowedFinish(store, 'run-rejected-by-human', 'rejected_by_human');
+  });
+
+  it('stores no_action and credit_proposed when the model finishes', async () => {
+    await expectAllowedFinish(store, 'run-finish-no-action', 'no_action');
+    await expectAllowedFinish(store, 'run-finish-credit', 'credit_proposed');
+  });
+
   async function runScenario(
     runId: string,
     scenarioId: string,
@@ -337,6 +352,68 @@ function expectFixedProviderError(events: StoredEvent[]): void {
   expect(lastEvent.errorCode).toBe('provider_error');
   expect(lastEvent.message).toBe(PROVIDER_ERROR_MESSAGE);
   expect(lastEvent.message).not.toContain('sk-test');
+}
+
+function finishingProvider(outcome: RunOutcome): ModelProvider {
+  return {
+    providerName: 'finishing',
+    async *streamTurn(): AsyncIterable<ModelStep> {
+      await Promise.resolve();
+      yield { kind: 'finish', outcome, summary: 'Finished by the model.' };
+    },
+  };
+}
+
+async function expectDisallowedFinish(
+  eventStore: EventStore,
+  runId: string,
+  outcome: 'refund_issued' | 'rejected_by_human',
+): Promise<void> {
+  const reported: unknown[] = [];
+  await runAgent({
+    ...scenarioOptions({
+      runId,
+      scenarioId: 'duplicate_charge',
+      retryOf: null,
+      eventStore,
+      modelProvider: finishingProvider(outcome),
+    }),
+    reportError(error: unknown) {
+      reported.push(error);
+    },
+  });
+  const events = await readStoredEvents(eventStore, runId);
+  expect(events.some((event) => event.type === 'run_completed')).toBe(false);
+  expect(eventTypes(events)).toEqual(['run_started', 'model_call', 'run_failed']);
+  expectFixedProviderError(events);
+  expect(JSON.stringify(events)).not.toContain(outcome);
+  expect(reported.map(reportedErrorMessage)).toEqual(['Model finished with a disallowed outcome']);
+}
+
+function reportedErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return '';
+}
+
+async function expectAllowedFinish(
+  eventStore: EventStore,
+  runId: string,
+  outcome: 'no_action' | 'credit_proposed',
+): Promise<void> {
+  await runAgent(
+    scenarioOptions({
+      runId,
+      scenarioId: 'outside_window',
+      retryOf: null,
+      eventStore,
+      modelProvider: finishingProvider(outcome),
+    }),
+  );
+  const events = await readStoredEvents(eventStore, runId);
+  expect(eventTypes(events)).toEqual(['run_started', 'model_call', 'run_completed']);
+  expect(events.at(-1)).toMatchObject({ type: 'run_completed', outcome });
 }
 
 const textOnlyProvider: ModelProvider = {

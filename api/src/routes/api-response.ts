@@ -1,9 +1,9 @@
-import { ApiErrorSchema, type ApiError } from '@console/shared';
+import { ApiErrorSchema, MAX_ID_LENGTH, type ApiError } from '@console/shared';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 
-const runParamsSchema = z.object({
-  runId: z.string().min(1),
+const runParamsSchema = z.strictObject({
+  runId: z.string().min(1).max(MAX_ID_LENGTH),
 });
 
 export function readRunId(params: unknown): string | undefined {

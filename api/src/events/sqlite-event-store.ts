@@ -1,8 +1,8 @@
 import {
   EVENT_SCHEMA_VERSION,
   NewEventSchema,
+  isTerminalEventType,
   parseStoredEvent,
-  TERMINAL_EVENT_TYPES,
   type NewEvent,
   type ReadEventResult,
   type StoredEvent,
@@ -86,6 +86,10 @@ type StoredEventRow = {
 
 type EventDatabase = Database.Database;
 
+type AppendInTransaction = ((runId: string, newEvent: NewEvent) => StoredEvent) & {
+  immediate(runId: string, newEvent: NewEvent): StoredEvent;
+};
+
 export function createSqliteEventStore(options: {
   databasePath: string;
   now?: () => Date;
@@ -98,7 +102,7 @@ export function createSqliteEventStore(options: {
 class SqliteEventStore implements EventStore {
   private readonly database: EventDatabase;
   private readonly now: () => Date;
-  private readonly appendInTransaction: (runId: string, newEvent: NewEvent) => StoredEvent;
+  private readonly appendInTransaction: AppendInTransaction;
   private readonly lastEventStatement: Database.Statement<[string], LastEventRow>;
   private readonly readEventsStatement: Database.Statement<[string, number], StoredEventRow>;
   private readonly runExistsStatement: Database.Statement<[string], { id: number }>;
@@ -110,6 +114,7 @@ class SqliteEventStore implements EventStore {
     this.database = database;
     this.now = now;
     database.pragma('journal_mode = WAL');
+    database.pragma('synchronous = FULL');
     database.pragma('busy_timeout = 5000');
     database.exec(CREATE_EVENTS_TABLE_SQL);
     database.exec(REJECT_UPDATE_SQL);
@@ -128,7 +133,7 @@ class SqliteEventStore implements EventStore {
 
   appendEvent(runId: string, newEvent: NewEvent): Promise<StoredEvent> {
     try {
-      const storedEvent = this.appendInTransaction(runId, newEvent);
+      const storedEvent = this.appendInTransaction.immediate(runId, newEvent);
       return Promise.resolve(storedEvent);
     } catch (error) {
       return rejectWithError(error);
@@ -239,15 +244,6 @@ function storedEventFrom(
   return parsed.event;
 }
 
-function isTerminalEventType(eventType: string): boolean {
-  for (const terminalEventType of TERMINAL_EVENT_TYPES) {
-    if (terminalEventType === eventType) {
-      return true;
-    }
-  }
-  return false;
-}
-
 function readStoredEventRow(runId: string, row: StoredEventRow): ReadEventResult {
   try {
     return parseStoredEventRow(runId, row);
@@ -262,13 +258,14 @@ function parseStoredEventRow(runId: string, row: StoredEventRow): ReadEventResul
   if (!payload.ok) {
     return unreadableResult(row.id, row.payload, payload.reason);
   }
+  // A stored payload is untrusted and may repeat envelope keys. The row wins.
   const rawEvent = {
+    ...payload.body,
     v: row.v,
     runId,
     id: row.id,
     at: row.at,
     type: row.type,
-    ...payload.body,
   };
   const parsed = parseStoredEvent(rawEvent);
   if (!parsed.ok) {

@@ -1,7 +1,12 @@
 import { HealthResponseSchema, type HealthResponse } from '@console/shared';
-import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import Fastify, {
+  type FastifyInstance,
+  type FastifyReply,
+  type FastifyServerOptions,
+} from 'fastify';
 import type { ModelProvider } from './agent/model-provider.js';
 import type { EventStore } from './events/event-store.js';
+import { sendApiError } from './routes/api-response.js';
 import { registerEventStreamRoute } from './routes/event-stream-route.js';
 import { registerRunRoutes } from './routes/runs-routes.js';
 import { createStreamGate, type StreamGate } from './routes/stream-gate.js';
@@ -13,6 +18,8 @@ const DEFAULT_MAX_OPEN_STREAMS = 20;
 const DEFAULT_FLUSH_INTERVAL_MS = 50;
 const DEFAULT_HEARTBEAT_INTERVAL_MS = 15000;
 const DEFAULT_MAX_STREAM_SECONDS = 300;
+// Fastify's default of 100 rejects the id before the schema and writes the raw URL.
+export const ROUTE_PARAM_LIMIT = 256;
 
 export type BuildAppOptions = {
   logger: FastifyServerOptions['logger'];
@@ -47,10 +54,19 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   const app = Fastify({
     logger: options.logger,
     forceCloseConnections: true,
+    routerOptions: {
+      maxParamLength: ROUTE_PARAM_LIMIT,
+    },
+    frameworkErrors(error, _request, reply) {
+      logRunError(reply.server, error);
+      sendFixedError(reply, error);
+    },
   });
   const reportError = (error: unknown): void => {
     logRunError(app, error);
   };
+  // Clients receive a fixed code. The original error is logged, not returned.
+  registerErrorHandlers(app, reportError);
   const registry = createRunRegistry({
     eventStore: notifyingStore,
     modelProvider: options.modelProvider,
@@ -110,6 +126,35 @@ function registerApiRoutes(app: FastifyInstance, deps: ApiRouteDeps): void {
     },
     { prefix: '/api' },
   );
+}
+
+function registerErrorHandlers(app: FastifyInstance, reportError: (error: unknown) => void): void {
+  app.setErrorHandler((error, _request, reply) => {
+    reportError(error);
+    sendFixedError(reply, error);
+  });
+  app.setNotFoundHandler((_request, reply) => {
+    sendApiError(reply, 404, 'not_found');
+  });
+}
+
+function sendFixedError(reply: FastifyReply, error: unknown): void {
+  if (isFastifyClientError(error)) {
+    sendApiError(reply, 400, 'invalid_request');
+    return;
+  }
+  sendApiError(reply, 500, 'internal_error');
+}
+
+function isFastifyClientError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null || !('statusCode' in error)) {
+    return false;
+  }
+  const statusCode = error.statusCode;
+  if (typeof statusCode !== 'number') {
+    return false;
+  }
+  return statusCode >= 400 && statusCode <= 499;
 }
 
 function logRunError(app: FastifyInstance, error: unknown): void {
