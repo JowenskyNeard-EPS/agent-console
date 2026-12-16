@@ -10,3 +10,5 @@ test-results
 *.sqlite
 *.db
 data/
+
+DECISIONS.md

@@ -1,0 +1,226 @@
+import { useEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
+import { runClient, type RunClient } from '../api/run-client.js';
+import { StatusPill } from '../components/StatusPill.js';
+import {
+  announcementFor,
+  buildAgentMessages,
+  guardNoticeText,
+  isApprovalCancelled,
+  outcomeSummaryText,
+  pendingApproval,
+  refundStatusText,
+  runFailureText,
+} from '../state/run-copy.js';
+import { buildToolRows } from '../state/tool-rows.js';
+import { buildTraceRows } from '../state/trace-rows.js';
+import { chargeFacts } from './charge-facts.js';
+import { Inspector } from './Inspector.js';
+import { DEMO_BANNER } from './labels.js';
+import { MainColumn } from './MainColumn.js';
+import { MobileTabs } from './MobileTabs.js';
+import { useFocusOnState, type MobileTab } from './useFocusOnState.js';
+import { useNarrowScreen } from './useNarrowScreen.js';
+import { useRunSession, type RunSession } from './useRunSession.js';
+
+type ConsoleProps = {
+  client?: RunClient;
+};
+
+type ConsoleScreen = {
+  session: RunSession;
+  isNarrow: boolean;
+  mobileTab: MobileTab;
+  setMobileTab: (tab: MobileTab) => void;
+  inspectorTab: 'trace' | 'developer';
+  setInspectorTab: (tab: 'trace' | 'developer') => void;
+  primaryRef: RefObject<HTMLButtonElement | null>;
+  outcomeRef: RefObject<HTMLParagraphElement | null>;
+  errorRef: RefObject<HTMLDivElement | null>;
+  approvalRef: RefObject<HTMLHeadingElement | null>;
+  badgeRef: RefObject<HTMLButtonElement | null>;
+  armApprovalFocus: () => void;
+};
+
+export function Console({ client = runClient }: ConsoleProps): ReactElement {
+  const screen = useConsoleScreen(client);
+  return <ConsoleFrame screen={screen} />;
+}
+
+function useConsoleScreen(client: RunClient): ConsoleScreen {
+  const session = useRunSession(client);
+  const isNarrow = useNarrowScreen();
+  const [mobileTab, setMobileTab] = useState<MobileTab>('run');
+  const [inspectorTab, setInspectorTab] = useState<'trace' | 'developer'>('developer');
+  const primaryRef = useRef<HTMLButtonElement>(null);
+  const outcomeRef = useRef<HTMLParagraphElement>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
+  const approvalRef = useRef<HTMLHeadingElement>(null);
+  const badgeRef = useRef<HTMLButtonElement>(null);
+  useFocusOnState(session.view.state, isNarrow, mobileTab, {
+    primaryRef,
+    outcomeRef,
+    errorRef,
+    approvalRef,
+    badgeRef,
+  });
+  const armApprovalFocus = useApprovalReturn(mobileTab, approvalRef);
+  return {
+    session,
+    isNarrow,
+    mobileTab,
+    setMobileTab,
+    inspectorTab,
+    setInspectorTab,
+    primaryRef,
+    outcomeRef,
+    errorRef,
+    approvalRef,
+    badgeRef,
+    armApprovalFocus,
+  };
+}
+
+function ConsoleFrame({ screen }: { screen: ConsoleScreen }): ReactElement {
+  return (
+    <div className="console-page">
+      <a className="skip-link" href="#agent-run">
+        Skip to run
+      </a>
+      <ConsoleHeader state={screen.session.view.state} />
+      <div className="visually-hidden" aria-live="polite" aria-atomic="true">
+        {announcementFor(screen.session.view.state, screen.session.events)}
+      </div>
+      <ConsoleNavigation screen={screen} />
+      <ConsoleColumns screen={screen} />
+    </div>
+  );
+}
+
+function ConsoleHeader({ state }: { state: RunSession['view']['state'] }): ReactElement {
+  return (
+    <header className="header-bar">
+      <h1>Agent Console</h1>
+      <p className="demo-banner">{DEMO_BANNER}</p>
+      <div className="status-slot">
+        <StatusPill state={state} />
+      </div>
+    </header>
+  );
+}
+
+function ConsoleNavigation({ screen }: { screen: ConsoleScreen }): ReactElement | null {
+  if (!screen.isNarrow) {
+    return null;
+  }
+  return (
+    <MobileTabs
+      tab={screen.mobileTab}
+      showBadge={screen.session.view.state === 'awaiting_approval' && screen.mobileTab !== 'run'}
+      badgeRef={screen.badgeRef}
+      onTab={screen.setMobileTab}
+      onBadge={() => {
+        screen.armApprovalFocus();
+        screen.setMobileTab('run');
+      }}
+    />
+  );
+}
+
+function ConsoleColumns({ screen }: { screen: ConsoleScreen }): ReactElement {
+  return (
+    <div className="console-columns">
+      <RunMain screen={screen} />
+      <RunInspector screen={screen} />
+    </div>
+  );
+}
+
+function RunMain({ screen }: { screen: ConsoleScreen }): ReactElement {
+  const session = screen.session;
+  const facts = chargeFacts(session.selectedScenarioId);
+  return (
+    <MainColumn
+      hidden={screen.isNarrow && screen.mobileTab !== 'run'}
+      notice={session.notice}
+      scenarioId={session.selectedScenarioId}
+      isLocked={session.isScenarioLocked}
+      state={session.view.state}
+      isPrimaryDisabled={session.isPrimaryDisabled}
+      primaryRef={screen.primaryRef}
+      messages={buildAgentMessages(session.events)}
+      toolRows={buildToolRows(session.events, session.view.state)}
+      guardText={guardNoticeText(session.events)}
+      outcomeText={outcomeSummaryText(session.events)}
+      failureText={runFailureText(session.events)}
+      refundText={refundStatusText(session.events)}
+      approvalCancelled={isApprovalCancelled(session.events)}
+      approval={pendingApproval(session.events)}
+      customerMessage={facts.customerMessage}
+      chargeLabel={facts.chargeLabel}
+      isReconnecting={session.isReconnecting}
+      outcomeRef={screen.outcomeRef}
+      errorRef={screen.errorRef}
+      approvalRef={screen.approvalRef}
+      onSelect={session.selectScenario}
+      onPrimary={() => {
+        runPrimary(session);
+      }}
+      onChooseScenario={session.chooseScenario}
+    />
+  );
+}
+
+function RunInspector({ screen }: { screen: ConsoleScreen }): ReactElement {
+  const session = screen.session;
+  return (
+    <Inspector
+      hidden={screen.isNarrow && screen.mobileTab === 'run'}
+      showTabs={!screen.isNarrow}
+      tab={inspectorSelection(screen.isNarrow, screen.mobileTab, screen.inspectorTab)}
+      traceRows={buildTraceRows(session.events, session.unreadableIds)}
+      view={session.view}
+      onTab={screen.setInspectorTab}
+    />
+  );
+}
+
+function runPrimary(session: RunSession): void {
+  const state = session.view.state;
+  if (state === 'thinking' || state === 'streaming' || state === 'awaiting_approval') {
+    void session.stopActiveRun();
+    return;
+  }
+  if (state === 'interrupted' || state === 'error') {
+    void session.beginRun(session.runId);
+    return;
+  }
+  void session.beginRun(null);
+}
+
+function inspectorSelection(
+  isNarrow: boolean,
+  mobileTab: MobileTab,
+  inspectorTab: 'trace' | 'developer',
+): 'trace' | 'developer' {
+  if (!isNarrow || mobileTab === 'run') {
+    return inspectorTab;
+  }
+  return mobileTab;
+}
+
+function useApprovalReturn(
+  mobileTab: MobileTab,
+  approvalRef: RefObject<HTMLHeadingElement | null>,
+): () => void {
+  const pending = useRef(false);
+  useEffect(() => {
+    if (!pending.current || mobileTab !== 'run') {
+      return;
+    }
+    pending.current = false;
+    approvalRef.current?.focus();
+  }, [mobileTab, approvalRef]);
+  return () => {
+    pending.current = true;
+  };
+}

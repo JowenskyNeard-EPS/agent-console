@@ -1,8 +1,10 @@
 # UX spec: Agent Console (M1)
 
-Version 2, 2026-12-15. Source of truth for layout, copy and states in `web/`. Changes go through a DECISIONS.md entry.
+Version 2, 2026-12-15. Source of truth for layout, copy and states in `web/`. Changes are recorded in the PR description.
 
 Change: scenario picker, reload and resume, and a mobile "Needs your decision" badge.
+
+Change (2026-12-16): an unreadable trace row does not show a payload. The server does not send one.
 
 ## Contents
 
@@ -143,7 +145,7 @@ Rules:
 Trace (flat list, newest at the bottom):
 
 - Row: sequence number, time, event type, one-line summary. Rows expand to show the event JSON.
-- An event that fails validation shows a degraded row: "Unreadable event #N (kept, not shown)" with the raw text on expand. Nothing crashes.
+- An event that fails validation shows a degraded row: "Unreadable event #N (kept, not shown)". The payload is not sent to the browser. Expanded text: "Details are not sent to the browser." Nothing crashes.
 - Token chunks are grouped into one row per model message.
 
 Developer view:

@@ -9,7 +9,7 @@
 
 - `shared/`: `@console/shared`, the Zod contracts and types used by api and web.
 - `api/`: `@console/api`, the Fastify server.
-- `web/`: `@console/web`, React and Vite.
+- `web/`: `@console/web`, React and Vite. Colors, spacing, type size, and radius live in `web/src/styles/tokens.css`. Rename those variables to restyle the app.
 - `e2e/`: Playwright tests.
 - `docs/`: UX spec, API reference, repo settings, runbook.
 - `.cursor/rules/`: coding and workflow rules.
@@ -47,12 +47,12 @@ Merged:
 - Event model and SQLite store
 - Scripted agent with mocked read tools
 - Run start, stream and stop routes
+- Run console UI: pick a scenario, watch the live stream, stop or retry, and inspect the trace and developer view. Approval buttons are not on this screen.
 
 On `fix/foundation-review` (not merged): foundation review fixes for error bodies, model outcomes, tool scope, store reads, and stream ids.
 
 Next:
 
-- UI
 - Approval gate
 - Live provider
 - Trace view
@@ -62,7 +62,7 @@ Next:
 
 ## Where details live
 
-- `DECISIONS.md`: what broke, what changed, tradeoffs.
+- `DECISIONS.md` is a local, untracked log kept by the maintainer.
 - `docs/ux.md`: screen behavior.
 - `docs/api.md`: routes and stream format.
 - `.cursor/rules/`: coding rules.

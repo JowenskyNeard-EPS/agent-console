@@ -7,6 +7,7 @@ import { createSqliteEventStore } from './events/sqlite-event-store.js';
 const port = Number(process.env.PORT ?? 8787);
 const host = process.env.HOST ?? '127.0.0.1';
 const databasePath = process.env.DATABASE_PATH ?? 'data/agent-console.sqlite';
+const stepDelayMs = readStepDelayMs(process.env.SCRIPT_STEP_DELAY_MS);
 
 await mkdir(dirname(databasePath), { recursive: true });
 
@@ -14,8 +15,19 @@ const eventStore = createSqliteEventStore({ databasePath });
 const app = buildApp({
   logger: true,
   eventStore,
-  modelProvider: createScriptedProvider({ stepDelayMs: 400 }),
+  modelProvider: createScriptedProvider({ stepDelayMs }),
 });
+
+function readStepDelayMs(rawValue: string | undefined): number {
+  if (rawValue === undefined || rawValue.trim().length === 0) {
+    return 400;
+  }
+  const parsed = Number(rawValue);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return 400;
+  }
+  return parsed;
+}
 
 let closing = false;
 

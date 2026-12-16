@@ -25,7 +25,7 @@ alwaysApply: true
 - README uses the `<repo-url>` placeholder, never the real remote URL.
 
 # Decisions log
-- Any real failure (check failed, bug found, dependency conflict) gets a DECISIONS.md entry the same day: Feature / What broke / What changed / Tradeoff, with real details, not a summary.
+- Any real failure (check failed, bug found, dependency conflict) gets a DECISIONS.md entry the same day: Feature / What broke / What changed / Tradeoff, with real details, not a summary. Log it in the local DECISIONS.md (not committed).
 - When a task finishes, update the Status section of AGENTS.md in the same branch.
 
 # Report format (end of every task)
