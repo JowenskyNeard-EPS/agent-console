@@ -188,3 +188,52 @@
 - What broke: n/a (spec gaps found while planning task 5): no way to choose a scenario, no defined behavior on reload, no mobile cue for a pending approval.
 - What changed: Added the scenario picker, reload and resume rules, and the mobile "Needs your decision" badge.
 - Tradeoff: Shareable run links mean anyone with a demo link can act on that run's approval. Acceptable for a scripted demo with no real side effects.
+
+## 2026-12-15 — Cursor-based SSE with Last-Event-ID
+
+- Feature: Live run events over SSE.
+- What broke: n/a (pre-build decision)
+- What changed: `GET /api/runs/:runId/events` replays stored events after a cursor, then follows new appends. The cursor is the `Last-Event-ID` header, or `?after=<n>` when the header is absent. The header wins. Each event is one SSE message whose id is the stored event id, so a reconnect asks for everything after the last id it saw.
+- Tradeoff: The client must keep the last id. In return a dropped connection does not duplicate or skip events, and a finished run can be replayed without a separate history route.
+
+## 2026-12-15 — In-memory run registry, one process
+
+- Feature: Active run handles.
+- What broke: n/a (pre-build decision)
+- What changed: The process keeps an in-memory map of run id to abort controller and the run's finished promise. `maxActiveRuns` (default 5) counts only runs in that map. Shutdown aborts those runs and then closes the store.
+- Tradeoff: A second server process cannot see this process's active runs, so stop and the demo-busy cap are single-instance. The event log itself stays in SQLite and can be replayed from any process that can read the file.
+
+## 2026-12-15 — Stop is open to anyone with the run id
+
+- Feature: `POST /api/runs/:runId/stop`.
+- What broke: n/a (pre-build decision)
+- What changed: Anyone who knows the run id can abort that demo run. The same rule already applies to viewing a run and, in the UX spec, to acting on its approval. The route returns 202 when it aborts, 409 when the run exists but is not active here, and 404 when the id is unknown.
+- Tradeoff: A shared demo link is enough to stop the run. Acceptable while every tool is mocked and there is no passcode session. Live mode is not built in this task.
+
+## 2026-12-15 — Fixed stream errors, and 201 only after run_started
+
+- Feature: Run start and stream failure text.
+- What broke: n/a (pre-build decision)
+- What changed: `POST /api/runs` returns 201 only after `run_started` is stored, so the browser can open the stream immediately and not get 404. If that event cannot be stored, the response is 500 `run_not_started`. A run that then dies without a terminal event ends the stream with the fixed payload `{"code":"run_ended_unexpectedly"}`. Store and provider errors are logged on the server. They are not copied into the stream or the JSON error body.
+- Tradeoff: The client cannot tell a database failure from a crash, and start waits for the first append. Visitors never see exception text, and the stream does not race the insert.
+
+## 2026-12-15 — Prettier on the run stream files
+
+- Feature: Run stream formatting.
+- What broke: `npm run format:check` failed on `api/src/runs/run-registry.ts`, `docs/api.md`, and `shared/src/runs-api.test.ts` before those files matched Prettier's line breaks. `docs/api.md` also had an unaligned status table.
+- What changed: `npx prettier --write` rewrapped those three files only. The routes, schemas, and docs were not otherwise changed.
+- Tradeoff: The new files follow Prettier's print width and markdown table layout.
+
+## 2026-12-15 — Lint on the stream test reader
+
+- Feature: SSE test reader.
+- What broke: `npm run lint` failed in `api/src/runs/event-notifier.ts` (`prefer-const` on a timer that is assigned once) and in `api/src/test-helpers/read-sse.ts`. `TextDecoder` and `ReadableStreamDefaultReader` did not resolve under the API tsconfig (`lib` is ES2024, no DOM), so `no-unsafe-*` fired on `decode`. `preserve-caught-error` fired on a timeout error thrown from a catch with no `cause`.
+- What changed: The wait timer is a `const`. The test reader decodes chunks with `Buffer` and a small structural reader type. The timeout error keeps the caught error as `cause`.
+- Tradeoff: Multi-byte UTF-8 split across chunks is not reassembled. The scripted event payloads are JSON text, so the tests still read them.
+
+## 2026-12-15 — 204 for reconnects past the end of a run
+
+- Feature: SSE reconnect after a finished run.
+- What broke: Review found that a browser EventSource reconnects after every server close. After a terminal event it would reconnect forever.
+- What changed: A reconnect with a cursor at or past the terminal event gets 204 No Content. The notifier also drops empty watch entries.
+- Tradeoff: The client must still close on stream_error, which has no event id and cannot be detected by the server.
