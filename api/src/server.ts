@@ -1,68 +1,167 @@
+import { realpathSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import type { FastifyInstance } from 'fastify';
 import { createScriptedProvider } from './agent/scripted-provider.js';
-import { buildApp } from './app.js';
+import { buildApp, DEFAULT_MAX_STORED_RUNS } from './app.js';
 import { createSqliteEventStore } from './events/sqlite-event-store.js';
+import { closeOpenRunsAfterRestart } from './runs/restart-sweep.js';
 
-const port = Number(process.env.PORT ?? 8787);
-const host = process.env.HOST ?? '127.0.0.1';
-const databasePath = process.env.DATABASE_PATH ?? 'data/agent-console.sqlite';
-const stepDelayMs = readStepDelayMs(process.env.SCRIPT_STEP_DELAY_MS);
+const DEFAULT_PORT = 8787;
+const DEFAULT_HOST = '127.0.0.1';
+const DEFAULT_DATABASE_PATH = 'data/agent-console.sqlite';
+const DEFAULT_STEP_DELAY_MS = 400;
 
-await mkdir(dirname(databasePath), { recursive: true });
+type ServerSettings = {
+  port: number;
+  host: string;
+  databasePath: string;
+  stepDelayMs: number;
+  webDistPath: string | undefined;
+  maxStoredRuns: number;
+};
 
-const eventStore = createSqliteEventStore({ databasePath });
-const app = buildApp({
-  logger: true,
-  eventStore,
-  modelProvider: createScriptedProvider({ stepDelayMs }),
-});
+type IntegerRange = {
+  fallback: number;
+  minimum: number;
+  maximum: number;
+};
 
-function readStepDelayMs(rawValue: string | undefined): number {
+export async function startServer(env: NodeJS.ProcessEnv = process.env): Promise<FastifyInstance> {
+  const settings = readServerSettings(env);
+  await mkdir(dirname(settings.databasePath), { recursive: true });
+  const eventStore = createSqliteEventStore({ databasePath: settings.databasePath });
+  await closeOpenRunsAfterRestart(eventStore);
+  const app = buildApp({
+    logger: true,
+    eventStore,
+    modelProvider: createScriptedProvider({ stepDelayMs: settings.stepDelayMs }),
+    webDistPath: settings.webDistPath,
+    maxStoredRuns: settings.maxStoredRuns,
+  });
+  try {
+    await app.listen({ port: settings.port, host: settings.host });
+  } catch (error: unknown) {
+    app.log.error(error);
+    await app.close();
+    throw error;
+  }
+  return app;
+}
+
+function readServerSettings(env: NodeJS.ProcessEnv): ServerSettings {
+  return {
+    port: readPort(env.PORT),
+    host: readHost(env.HOST),
+    databasePath: readDatabasePath(env.DATABASE_PATH),
+    stepDelayMs: readStepDelayMs(env.SCRIPT_STEP_DELAY_MS),
+    webDistPath: readWebDistPath(env.WEB_DIST_PATH),
+    maxStoredRuns: readMaxStoredRuns(env.MAX_STORED_RUNS),
+  };
+}
+
+function readPort(rawValue: string | undefined): number {
+  return readInteger(rawValue, { fallback: DEFAULT_PORT, minimum: 0, maximum: 65535 });
+}
+
+function readHost(rawValue: string | undefined): string {
   if (rawValue === undefined || rawValue.trim().length === 0) {
-    return 400;
+    return DEFAULT_HOST;
+  }
+  return rawValue.trim();
+}
+
+function readDatabasePath(rawValue: string | undefined): string {
+  if (rawValue === undefined || rawValue.trim().length === 0) {
+    return DEFAULT_DATABASE_PATH;
+  }
+  return rawValue;
+}
+
+function readWebDistPath(rawValue: string | undefined): string | undefined {
+  if (rawValue === undefined || rawValue.trim().length === 0) {
+    return undefined;
+  }
+  return rawValue;
+}
+
+function readMaxStoredRuns(rawValue: string | undefined): number {
+  return readInteger(rawValue, {
+    fallback: DEFAULT_MAX_STORED_RUNS,
+    minimum: 0,
+    maximum: Number.MAX_SAFE_INTEGER,
+  });
+}
+
+function readInteger(rawValue: string | undefined, range: IntegerRange): number {
+  if (rawValue === undefined || rawValue.trim().length === 0) {
+    return range.fallback;
   }
   const parsed = Number(rawValue);
-  if (!Number.isFinite(parsed) || parsed < 0) {
-    return 400;
+  if (!Number.isInteger(parsed) || parsed < range.minimum || parsed > range.maximum) {
+    return range.fallback;
   }
   return parsed;
 }
 
-let closing = false;
-
-async function shutdown(signal: NodeJS.Signals): Promise<void> {
-  if (closing) {
-    return;
+function readStepDelayMs(rawValue: string | undefined): number {
+  if (rawValue === undefined || rawValue.trim().length === 0) {
+    return DEFAULT_STEP_DELAY_MS;
   }
-  closing = true;
-  app.log.info({ signal }, 'shutting down');
-  await app.close();
+  const parsed = Number(rawValue);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    return DEFAULT_STEP_DELAY_MS;
+  }
+  return parsed;
 }
 
-function handleSignal(signal: NodeJS.Signals): void {
-  void shutdown(signal).then(
-    () => {
-      process.exit(0);
+function installShutdown(app: FastifyInstance): void {
+  let closing = false;
+  async function shutdown(signal: NodeJS.Signals): Promise<void> {
+    if (closing) {
+      return;
+    }
+    closing = true;
+    app.log.info({ signal }, 'shutting down');
+    await app.close();
+  }
+  function handleSignal(signal: NodeJS.Signals): void {
+    void shutdown(signal).then(
+      () => {
+        process.exit(0);
+      },
+      (error: unknown) => {
+        app.log.error(error);
+        process.exit(1);
+      },
+    );
+  }
+  process.on('SIGINT', () => {
+    handleSignal('SIGINT');
+  });
+  process.on('SIGTERM', () => {
+    handleSignal('SIGTERM');
+  });
+}
+
+function isDirectExecution(): boolean {
+  const entryPath = process.argv[1];
+  if (entryPath === undefined) {
+    return false;
+  }
+  const modulePath = fileURLToPath(import.meta.url);
+  return realpathSync(modulePath) === realpathSync(entryPath);
+}
+
+if (isDirectExecution()) {
+  void startServer().then(
+    (app) => {
+      installShutdown(app);
     },
     (error: unknown) => {
-      app.log.error(error);
+      console.error(error);
       process.exit(1);
     },
   );
-}
-
-process.on('SIGINT', () => {
-  handleSignal('SIGINT');
-});
-
-process.on('SIGTERM', () => {
-  handleSignal('SIGTERM');
-});
-
-try {
-  await app.listen({ port, host });
-} catch (error: unknown) {
-  app.log.error(error);
-  process.exit(1);
 }

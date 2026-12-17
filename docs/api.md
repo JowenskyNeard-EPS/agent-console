@@ -12,6 +12,8 @@ Every error body is `{ "error": "<code>" }` using one of these codes: `invalid_r
 
 Start a demo run. The response is sent only after `run_started` is stored.
 
+When stored runs are already at MAX_STORED_RUNS (default 2000), the response is `429 { "error": "demo_busy" }`. Events are never deleted.
+
 Request:
 
 ```json

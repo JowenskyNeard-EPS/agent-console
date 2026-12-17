@@ -146,6 +146,12 @@ function rejectOnThirdAppend(inner: EventStore): EventStore {
     runExists(runId: string): Promise<boolean> {
       return inner.runExists(runId);
     },
+    countRuns(): Promise<number> {
+      return inner.countRuns();
+    },
+    listOpenRunIds(): Promise<string[]> {
+      return inner.listOpenRunIds();
+    },
     close(): Promise<void> {
       return inner.close();
     },
@@ -171,6 +177,12 @@ function createUnreadableStore(): EventStore {
     runExists(): Promise<boolean> {
       return Promise.resolve(true);
     },
+    countRuns(): Promise<number> {
+      return Promise.resolve(0);
+    },
+    listOpenRunIds(): Promise<string[]> {
+      return Promise.resolve([]);
+    },
     close(): Promise<void> {
       return Promise.resolve();
     },
@@ -190,6 +202,12 @@ function recordAppends(inner: EventStore, appended: StoredEvent[]): EventStore {
     },
     runExists(runId: string): Promise<boolean> {
       return inner.runExists(runId);
+    },
+    countRuns(): Promise<number> {
+      return inner.countRuns();
+    },
+    listOpenRunIds(): Promise<string[]> {
+      return inner.listOpenRunIds();
     },
     close(): Promise<void> {
       return inner.close();

@@ -470,6 +470,12 @@ function abortAfterEvent(
     runExists(runId: string) {
       return inner.runExists(runId);
     },
+    countRuns() {
+      return inner.countRuns();
+    },
+    listOpenRunIds() {
+      return inner.listOpenRunIds();
+    },
     close() {
       return inner.close();
     },
@@ -491,6 +497,12 @@ function rejectOnAppend(inner: EventStore, failingCall: number): EventStore {
     },
     runExists(runId: string) {
       return inner.runExists(runId);
+    },
+    countRuns() {
+      return inner.countRuns();
+    },
+    listOpenRunIds() {
+      return inner.listOpenRunIds();
     },
     close() {
       return inner.close();

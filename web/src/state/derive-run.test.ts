@@ -116,6 +116,18 @@ describe('derived run view', () => {
     expect(failureCauseText('model_down')).toBe('The run failed.');
   });
 
+  it('explains a server restart and states that no refund was issued', () => {
+    expect(failureCauseText('server_restarted')).toBe(
+      'The server restarted before this run finished.',
+    );
+    const restarted = storedEvent(1, {
+      type: 'run_failed',
+      errorCode: 'server_restarted',
+      message: 'The server restarted before this run finished.',
+    });
+    expect(refundStatusText([restarted])).toBe(NO_REFUND_TEXT);
+  });
+
   it('announces state changes and not token text', () => {
     const started = storedEvent(1, {
       type: 'run_started',

@@ -1,0 +1,28 @@
+# Render Blueprint for the public demo.
+services:
+  - type: web
+    name: agent-console
+    runtime: node
+    plan: starter
+    region: oregon # change region if needed
+    # Dev dependencies are needed for tsc and vite.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node api/dist/server.js
+    healthCheckPath: /api/health
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      - key: HOST
+        value: 0.0.0.0
+      - key: DATABASE_PATH
+        value: /var/data/agent-console.sqlite
+      - key: WEB_DIST_PATH
+        value: web/dist
+      - key: SCRIPT_STEP_DELAY_MS
+        value: '400'
+      - key: MAX_STORED_RUNS
+        value: '2000'

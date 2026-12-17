@@ -1,7 +1,14 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { StartRunResponseSchema, type StartRunResponse } from '@console/shared';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createSqliteEventStore } from '../events/sqlite-event-store.js';
+import type { EventStore } from '../events/event-store.js';
 import { openEvents, postRun, readRunStream, stopRun } from '../test-helpers/run-client.js';
 import { openApp, type RunningApp } from '../test-helpers/temporary-app.js';
+
+let scratchDirectory: string | undefined;
 
 describe('run routes', () => {
   let running: RunningApp | undefined;
@@ -9,6 +16,10 @@ describe('run routes', () => {
   afterEach(async () => {
     await running?.close();
     running = undefined;
+    if (scratchDirectory !== undefined) {
+      await rm(scratchDirectory, { recursive: true, force: true });
+      scratchDirectory = undefined;
+    }
   });
 
   it('rejects an unknown field, an unknown scenario, and a missing retryOf', async () => {
@@ -94,7 +105,38 @@ describe('run routes', () => {
     expect(unknownStop.status).toBe(404);
     expect(await unknownStop.json()).toEqual({ error: 'run_not_found' });
   });
+
+  it('returns demo_busy when stored runs are at the cap', async () => {
+    const eventStore = await seedStoredRuns();
+    running = await openApp({ eventStore, maxStoredRuns: 1 });
+    const response = await postRun(running.baseUrl, { scenarioId: 'duplicate_charge' });
+    expect(response.status).toBe(429);
+    expect(await response.json()).toEqual({ error: 'demo_busy' });
+    expect(await eventStore.countRuns()).toBe(1);
+  });
+
+  it('starts a run when stored runs are under the cap', async () => {
+    const eventStore = await seedStoredRuns();
+    running = await openApp({ eventStore, maxStoredRuns: 2, stepDelayMs: 0 });
+    const response = await postRun(running.baseUrl, { scenarioId: 'duplicate_charge' });
+    expect(response.status).toBe(201);
+    expect(await eventStore.countRuns()).toBe(2);
+  });
 });
+
+async function seedStoredRuns(): Promise<EventStore> {
+  scratchDirectory = await mkdtemp(path.join(tmpdir(), 'agent-console-cap-'));
+  const eventStore = createSqliteEventStore({
+    databasePath: path.join(scratchDirectory, 'events.sqlite'),
+  });
+  await eventStore.appendEvent('stored-run', {
+    type: 'run_started',
+    scenarioId: 'duplicate_charge',
+    mode: 'demo',
+    retryOf: null,
+  });
+  return eventStore;
+}
 
 async function startScenario(baseUrl: string, scenarioId: string): Promise<StartRunResponse> {
   const response = await postRun(baseUrl, { scenarioId });

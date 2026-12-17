@@ -46,6 +46,12 @@ function createIdleStore(): EventStore {
     runExists(): Promise<boolean> {
       return Promise.resolve(false);
     },
+    countRuns(): Promise<number> {
+      return Promise.resolve(0);
+    },
+    listOpenRunIds(): Promise<string[]> {
+      return Promise.resolve([]);
+    },
     close(): Promise<void> {
       return Promise.resolve();
     },

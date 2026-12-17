@@ -16,6 +16,7 @@ import {
   RunNotFoundError,
   type EventStore,
 } from './event-store.js';
+import { readSqliteConnectionSettings } from './sqlite-connection.js';
 import { createSqliteEventStore } from './sqlite-event-store.js';
 
 const fixedNow = (): Date => new Date('2026-12-14T12:00:00.000Z');
@@ -39,6 +40,23 @@ const tokenChunk: NewEvent = {
   callId: 'call-1',
   text: 'Looking up the charge.',
 };
+
+function probeBeginImmediateIsBusy(probe: Database.Database): boolean {
+  try {
+    probe.exec('BEGIN IMMEDIATE');
+    probe.exec('ROLLBACK');
+    return false;
+  } catch (error: unknown) {
+    return isSqliteBusy(error);
+  }
+}
+
+function isSqliteBusy(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null || !('code' in error)) {
+    return false;
+  }
+  return error.code === 'SQLITE_BUSY';
+}
 
 function readableEvent(result: ReadEventResult | undefined): StoredEvent {
   if (result === undefined || result.kind !== 'event') {
@@ -322,6 +340,49 @@ describe('sqlite event store', () => {
       expect(readBack).toHaveLength(2);
       expect(readableEvent(readBack[1])).toEqual(storedEvent);
     }
+  });
+
+  it('counts stored runs and lists runs that are still open', async () => {
+    expect(await store.countRuns()).toBe(0);
+    expect(await store.listOpenRunIds()).toEqual([]);
+
+    await store.appendEvent('run-open', runStarted);
+    await store.appendEvent('run-open', modelCall);
+    await store.appendEvent('run-done', runStarted);
+    await store.appendEvent('run-done', {
+      type: 'run_failed',
+      errorCode: 'model_down',
+      message: 'The model failed.',
+    });
+
+    expect(await store.countRuns()).toBe(2);
+    expect(await store.listOpenRunIds()).toEqual(['run-open']);
+  });
+
+  it('uses wal, full synchronous, a 5000 ms busy timeout, and immediate appends', async () => {
+    expect(readSqliteConnectionSettings(store)).toEqual({
+      journalMode: 'wal',
+      synchronous: 2,
+      busyTimeoutMs: 5000,
+    });
+
+    await store.close();
+    const probe = new Database(databasePath);
+    probe.pragma('busy_timeout = 0');
+    let appendHeldWriteLock = false;
+    store = createSqliteEventStore({
+      databasePath,
+      now: () => {
+        appendHeldWriteLock = probeBeginImmediateIsBusy(probe);
+        return fixedNow();
+      },
+    });
+    try {
+      await store.appendEvent('run-lock', runStarted);
+    } finally {
+      probe.close();
+    }
+    expect(appendHeldWriteLock).toBe(true);
   });
 
   it('stores schema version 1 on every event', async () => {

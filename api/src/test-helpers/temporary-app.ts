@@ -16,6 +16,7 @@ export type OpenAppOptions = {
   flushIntervalMs?: number;
   heartbeatIntervalMs?: number;
   maxStreamSeconds?: number;
+  maxStoredRuns?: number;
 };
 
 export type RunningApp = {
@@ -35,6 +36,7 @@ export async function openApp(options: OpenAppOptions = {}): Promise<RunningApp>
     flushIntervalMs: options.flushIntervalMs,
     heartbeatIntervalMs: options.heartbeatIntervalMs,
     maxStreamSeconds: options.maxStreamSeconds,
+    maxStoredRuns: options.maxStoredRuns,
   };
   const app = buildApp(appOptions);
   const baseUrl = await app.listen({ port: 0, host: '127.0.0.1' });

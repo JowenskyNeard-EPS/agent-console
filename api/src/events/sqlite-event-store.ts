@@ -15,6 +15,7 @@ import {
   RunNotFoundError,
   type EventStore,
 } from './event-store.js';
+import { rememberSqliteDatabase } from './sqlite-connection.js';
 
 const CREATE_EVENTS_TABLE_SQL = `
 CREATE TABLE IF NOT EXISTS events (
@@ -66,6 +67,24 @@ WHERE run_id = ?
 LIMIT 1
 `;
 
+const COUNT_RUNS_SQL = `
+SELECT COUNT(DISTINCT run_id) AS run_count
+FROM events
+`;
+
+const LIST_LAST_EVENTS_SQL = `
+SELECT event_row.run_id AS run_id, event_row.type AS type
+FROM events AS event_row
+INNER JOIN (
+  SELECT run_id, MAX(id) AS max_id
+  FROM events
+  GROUP BY run_id
+) AS last_event
+  ON event_row.run_id = last_event.run_id
+ AND event_row.id = last_event.max_id
+ORDER BY event_row.run_id
+`;
+
 const INSERT_EVENT_SQL = `
 INSERT INTO events (run_id, id, at, v, type, payload)
 VALUES (?, ?, ?, ?, ?, ?)
@@ -82,6 +101,15 @@ type StoredEventRow = {
   v: number;
   type: string;
   payload: string;
+};
+
+type RunCountRow = {
+  run_count: number;
+};
+
+type LastEventTypeRow = {
+  run_id: string;
+  type: string;
 };
 
 type EventDatabase = Database.Database;
@@ -106,6 +134,8 @@ class SqliteEventStore implements EventStore {
   private readonly lastEventStatement: Database.Statement<[string], LastEventRow>;
   private readonly readEventsStatement: Database.Statement<[string, number], StoredEventRow>;
   private readonly runExistsStatement: Database.Statement<[string], { id: number }>;
+  private readonly countRunsStatement: Database.Statement<[], RunCountRow>;
+  private readonly listLastEventsStatement: Database.Statement<[], LastEventTypeRow>;
   private readonly insertEventStatement: Database.Statement<
     [string, number, string, number, string, string]
   >;
@@ -122,6 +152,8 @@ class SqliteEventStore implements EventStore {
     this.lastEventStatement = database.prepare<[string], LastEventRow>(LAST_EVENT_SQL);
     this.readEventsStatement = database.prepare<[string, number], StoredEventRow>(READ_EVENTS_SQL);
     this.runExistsStatement = database.prepare<[string], { id: number }>(RUN_EXISTS_SQL);
+    this.countRunsStatement = database.prepare<[], RunCountRow>(COUNT_RUNS_SQL);
+    this.listLastEventsStatement = database.prepare<[], LastEventTypeRow>(LIST_LAST_EVENTS_SQL);
     this.insertEventStatement =
       database.prepare<[string, number, string, number, string, string]>(INSERT_EVENT_SQL);
     this.appendInTransaction = database.transaction(
@@ -129,6 +161,7 @@ class SqliteEventStore implements EventStore {
         return this.insertEvent(runId, newEvent);
       },
     );
+    rememberSqliteDatabase(this, database);
   }
 
   appendEvent(runId: string, newEvent: NewEvent): Promise<StoredEvent> {
@@ -157,6 +190,23 @@ class SqliteEventStore implements EventStore {
     try {
       const row = this.runExistsStatement.get(runId);
       return Promise.resolve(row !== undefined);
+    } catch (error) {
+      return rejectWithError(error);
+    }
+  }
+
+  countRuns(): Promise<number> {
+    try {
+      const row = this.countRunsStatement.get();
+      return Promise.resolve(row?.run_count ?? 0);
+    } catch (error) {
+      return rejectWithError(error);
+    }
+  }
+
+  listOpenRunIds(): Promise<string[]> {
+    try {
+      return Promise.resolve(openRunIdsFrom(this.listLastEventsStatement.all()));
     } catch (error) {
       return rejectWithError(error);
     }
@@ -204,6 +254,16 @@ class SqliteEventStore implements EventStore {
     }
     return lastEvent.id + 1;
   }
+}
+
+function openRunIdsFrom(rows: LastEventTypeRow[]): string[] {
+  const openRunIds: string[] = [];
+  for (const row of rows) {
+    if (!isTerminalEventType(row.type)) {
+      openRunIds.push(row.run_id);
+    }
+  }
+  return openRunIds;
 }
 
 function defaultNow(): Date {
