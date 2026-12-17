@@ -167,6 +167,11 @@ blockquote {
   max-width: 100%;
 }
 
+.table-scroll:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .state-diagram {
   display: flex;
   flex-direction: column;

@@ -137,11 +137,15 @@ function ToolJson({ row }: { row: ToolRowView }): ReactElement {
   return (
     <div className="stack">
       <p className="muted">Arguments</p>
-      <pre>{row.argumentsJson}</pre>
+      <pre tabIndex={0} role="region" aria-label={`${row.label} arguments`}>
+        {row.argumentsJson}
+      </pre>
       {row.resultJson === null ? null : (
         <>
           <p className="muted">Result</p>
-          <pre>{row.resultJson}</pre>
+          <pre tabIndex={0} role="region" aria-label={`${row.label} result`}>
+            {row.resultJson}
+          </pre>
         </>
       )}
     </div>

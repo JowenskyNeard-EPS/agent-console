@@ -36,6 +36,7 @@ Run from the repo root. Node.js 24 (`.nvmrc`).
 - No secrets in the repo; `.env` files are gitignored (only `.env.example` is tracked).
 - Explicit variable names and simple code; see `.cursor/rules/20-code-style.mdc`.
 - One task per branch; main is protected; the maintainer runs git, installs and commits.
+- Run e2e in chromium, firefox and webkit before merging UI changes.
 
 ## Status
 
