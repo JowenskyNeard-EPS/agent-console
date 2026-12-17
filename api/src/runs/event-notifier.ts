@@ -35,6 +35,12 @@ export function createNotifyingEventStore(eventStore: EventStore): NotifyingEven
     runExists(runId: string): Promise<boolean> {
       return eventStore.runExists(runId);
     },
+    countRuns(): Promise<number> {
+      return eventStore.countRuns();
+    },
+    listOpenRunIds(): Promise<string[]> {
+      return eventStore.listOpenRunIds();
+    },
     close(): Promise<void> {
       watches.clear();
       return eventStore.close();

@@ -9,6 +9,7 @@ import type { EventStore } from './events/event-store.js';
 import { sendApiError } from './routes/api-response.js';
 import { registerEventStreamRoute } from './routes/event-stream-route.js';
 import { registerRunRoutes } from './routes/runs-routes.js';
+import { registerWebDist } from './routes/web-dist.js';
 import { createStreamGate, type StreamGate } from './routes/stream-gate.js';
 import { createNotifyingEventStore, type NotifyingEventStore } from './runs/event-notifier.js';
 import { createRunRegistry, type RunRegistry } from './runs/run-registry.js';
@@ -18,6 +19,7 @@ const DEFAULT_MAX_OPEN_STREAMS = 20;
 const DEFAULT_FLUSH_INTERVAL_MS = 50;
 const DEFAULT_HEARTBEAT_INTERVAL_MS = 15000;
 const DEFAULT_MAX_STREAM_SECONDS = 300;
+export const DEFAULT_MAX_STORED_RUNS = 2000;
 // Fastify's default of 100 rejects the id before the schema and writes the raw URL.
 export const ROUTE_PARAM_LIMIT = 256;
 
@@ -30,6 +32,8 @@ export type BuildAppOptions = {
   flushIntervalMs?: number;
   heartbeatIntervalMs?: number;
   maxStreamSeconds?: number;
+  maxStoredRuns?: number;
+  webDistPath?: string;
 };
 
 type AppSettings = {
@@ -38,6 +42,7 @@ type AppSettings = {
   flushIntervalMs: number;
   heartbeatIntervalMs: number;
   maxStreamSeconds: number;
+  maxStoredRuns: number;
 };
 
 type ApiRouteDeps = {
@@ -76,6 +81,9 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   const streamGate = createStreamGate(settings.maxOpenStreams);
   registerShutdown(app, registry, streamGate, notifyingStore);
   registerApiRoutes(app, { notifyingStore, registry, streamGate, settings, reportError });
+  if (options.webDistPath !== undefined) {
+    registerWebDist(app, options.webDistPath);
+  }
   return app;
 }
 
@@ -86,6 +94,7 @@ function readSettings(options: BuildAppOptions): AppSettings {
     flushIntervalMs: options.flushIntervalMs ?? DEFAULT_FLUSH_INTERVAL_MS,
     heartbeatIntervalMs: options.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS,
     maxStreamSeconds: options.maxStreamSeconds ?? DEFAULT_MAX_STREAM_SECONDS,
+    maxStoredRuns: options.maxStoredRuns ?? DEFAULT_MAX_STORED_RUNS,
   };
 }
 
@@ -113,6 +122,7 @@ function registerApiRoutes(app: FastifyInstance, deps: ApiRouteDeps): void {
       registerRunRoutes(routes, {
         eventStore: deps.notifyingStore,
         registry: deps.registry,
+        maxStoredRuns: deps.settings.maxStoredRuns,
       });
       registerEventStreamRoute(routes, {
         eventStore: deps.notifyingStore,

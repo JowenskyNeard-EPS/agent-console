@@ -13,6 +13,7 @@ import { readRunId, sendApiError } from './api-response.js';
 export type RunRouteOptions = {
   eventStore: EventStore;
   registry: RunRegistry;
+  maxStoredRuns: number;
 };
 
 export function registerRunRoutes(routes: FastifyInstance, options: RunRouteOptions): void {
@@ -42,6 +43,10 @@ async function handleStartRun(
     sendApiError(reply, 400, 'invalid_request');
     return;
   }
+  if (await isStoredRunCapFull(options)) {
+    sendApiError(reply, 429, 'demo_busy');
+    return;
+  }
   const retryOf = startRequest.retryOf ?? null;
   const result = await options.registry.startRun(startRequest.scenarioId, retryOf);
   if (!result.ok && result.error === 'demo_busy') {
@@ -62,6 +67,11 @@ function readStartRequest(body: unknown): StartRunRequest | undefined {
     return undefined;
   }
   return parsed.data;
+}
+
+async function isStoredRunCapFull(options: RunRouteOptions): Promise<boolean> {
+  const storedRunCount = await options.eventStore.countRuns();
+  return storedRunCount >= options.maxStoredRuns;
 }
 
 async function isUnknownRetry(

@@ -4,6 +4,8 @@ export interface EventStore {
   appendEvent(runId: string, newEvent: NewEvent): Promise<StoredEvent>;
   readEvents(runId: string, afterEventId: number): Promise<ReadEventResult[]>;
   runExists(runId: string): Promise<boolean>;
+  countRuns(): Promise<number>;
+  listOpenRunIds(): Promise<string[]>;
   close(): Promise<void>;
 }
 

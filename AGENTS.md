@@ -49,10 +49,10 @@ Merged:
 - Run start, stream and stop routes
 - Run console UI: pick a scenario, watch the live stream, stop or retry, and inspect the trace and developer view. Approval buttons are not on this screen.
 - Foundation review fixes (error bodies, model outcomes, tool scope, store reads, stream ids)
+- Deploy skeleton
 
 Next:
 
-- Deploy skeleton
 - Approval gate
 - Approval UI
 - Live provider

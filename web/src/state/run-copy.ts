@@ -11,6 +11,7 @@ export const APPROVAL_CANCELLED_TEXT = 'Approval cancelled.';
 const TOOL_NOT_AVAILABLE_CAUSE = 'The refund tool is not available yet, so no refund was sent.';
 const INCOMPLETE_TURN_CAUSE = 'The agent stopped before finishing its turn.';
 const PROVIDER_ERROR_CAUSE = 'The model could not complete the run.';
+const SERVER_RESTARTED_CAUSE = 'The server restarted before this run finished.';
 const UNKNOWN_FAILURE_CAUSE = 'The run failed.';
 
 export type AgentMessageView = {
@@ -73,6 +74,9 @@ export function failureCauseText(errorCode: string): string {
   }
   if (errorCode === 'provider_error') {
     return PROVIDER_ERROR_CAUSE;
+  }
+  if (errorCode === 'server_restarted') {
+    return SERVER_RESTARTED_CAUSE;
   }
   return UNKNOWN_FAILURE_CAUSE;
 }
