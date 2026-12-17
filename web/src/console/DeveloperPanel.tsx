@@ -81,7 +81,12 @@ function EdgeList({
 
 function TransitionTable({ highlight }: { highlight: AppliedTransition | null }): ReactElement {
   return (
-    <div className="table-scroll">
+    <div
+      className="table-scroll"
+      tabIndex={0}
+      role="region"
+      aria-label="Transition table scroll area"
+    >
       <table>
         <caption>Transition table</caption>
         <thead>

@@ -12,9 +12,10 @@ test('outside_window finishes, survives reload, and has a trace', async ({ page 
   await expect(page.getByRole('main').getByText('No action taken.', { exact: true })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Trace' }).click();
-  await expect(
-    page.getByRole('tabpanel', { name: 'Trace' }).getByText('run_started'),
-  ).toBeVisible();
+  const tracePanel = page.getByRole('tabpanel', { name: 'Trace' });
+  await expect(tracePanel.getByText('run_started')).toBeVisible();
+  await tracePanel.getByRole('button').first().click();
+  await page.getByLabel('Run log').getByRole('button').first().click();
   await expectNoViolations(page);
 
   await expect(page).toHaveURL(/[?&]run=/);

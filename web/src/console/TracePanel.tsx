@@ -36,13 +36,18 @@ function traceDetail(row: TraceRowView): ReactElement {
   if (row.kind === 'unreadable') {
     return <p>Details are not sent to the browser.</p>;
   }
+  const detail = (
+    <pre tabIndex={0} role="region" aria-label={`Event ${row.id} JSON`}>
+      {row.detailJson}
+    </pre>
+  );
   if (row.kind === 'tokens') {
     return (
       <div className="stack">
         <p>{row.text}</p>
-        <pre>{row.detailJson}</pre>
+        {detail}
       </div>
     );
   }
-  return <pre>{row.detailJson}</pre>;
+  return detail;
 }
