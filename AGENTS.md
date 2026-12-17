@@ -48,21 +48,33 @@ Merged:
 - Scripted agent with mocked read tools
 - Run start, stream and stop routes
 - Run console UI: pick a scenario, watch the live stream, stop or retry, and inspect the trace and developer view. Approval buttons are not on this screen.
-
-On `fix/foundation-review` (not merged): foundation review fixes for error bodies, model outcomes, tool scope, store reads, and stream ids.
+- Foundation review fixes (error bodies, model outcomes, tool scope, store reads, stream ids)
 
 Next:
 
+- Deploy skeleton
 - Approval gate
+- Approval UI
 - Live provider
 - Trace view
 - Evals
 - Demo limits
-- Deploy
+- Final deploy
+
+## Key decisions
+
+- One SQLite file, append-only events, single server instance.
+- UI state is derived from the server's event list through a data transition table.
+- Live updates use SSE with event ids and Last-Event-ID resume; the client uses fetch, not EventSource.
+- Policy lives in one shared function; the model never sees it, only tool results.
+- `issue_refund` is approval-gated and fails closed until the gate exists.
+- Public demo uses the scripted provider only; a live model stays off by default and is spend-capped.
+- One tokens file (`web/src/styles/tokens.css`) holds all colors, spacing and type.
+- Host: Render, single service with a persistent disk (chosen, not yet deployed).
+- No Docker, no router or state library, no CSS framework.
 
 ## Where details live
 
-- `DECISIONS.md` is a local, untracked log kept by the maintainer.
 - `docs/ux.md`: screen behavior.
 - `docs/api.md`: routes and stream format.
 - `.cursor/rules/`: coding rules.
