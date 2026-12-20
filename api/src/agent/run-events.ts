@@ -1,9 +1,12 @@
-import type { NewEvent, RunOutcome, StoredEvent } from '@console/shared';
+import { formatCents, type NewEvent, type RunOutcome, type StoredEvent } from '@console/shared';
+import type { HumanDecision } from '../runs/approval-desk.js';
 import type { ToolResult } from '../tools/tool.js';
 import { findInjectionSignals } from './injection-guard.js';
 import type { RunAgentOptions, RunContext, ToolCallStep } from './run-agent-types.js';
 
-const TOOL_NOT_AVAILABLE_MESSAGE = 'issue_refund is not available until the approval gate exists.';
+const TOOL_NOT_AVAILABLE_MESSAGE = 'issue_refund cannot run without the approval gate.';
+const REFUND_BLOCKED_MESSAGE = 'The refund was blocked: no matching approval was found.';
+const APPROVAL_EXPIRED_MESSAGE = 'No decision was made in time. No refund was issued.';
 const INCOMPLETE_TURN_MESSAGE = 'The model turn ended without a tool call or a finish step.';
 export const PROVIDER_ERROR_MESSAGE = 'The model provider failed.';
 
@@ -129,6 +132,86 @@ export async function appendIncompleteTurn(options: RunAgentOptions): Promise<vo
     type: 'run_failed',
     errorCode: 'incomplete_turn',
     message: INCOMPLETE_TURN_MESSAGE,
+  });
+}
+
+export type ApprovalRequestDetails = {
+  approvalId: string;
+  callId: string;
+  chargeId: string;
+  proposedAmountCents: number;
+  maxAllowedAmountCents: number;
+  policySummary: string;
+  agentReasoning: string;
+};
+
+export async function appendApprovalRequested(
+  options: RunAgentOptions,
+  details: ApprovalRequestDetails,
+): Promise<void> {
+  await appendEvent(options, { type: 'approval_requested', ...details });
+}
+
+export async function appendApprovalDecided(
+  options: RunAgentOptions,
+  request: { approvalId: string; proposedAmountCents: number },
+  humanDecision: HumanDecision,
+): Promise<void> {
+  if (humanDecision.decision === 'rejected') {
+    await appendEvent(options, {
+      type: 'approval_decided',
+      approvalId: request.approvalId,
+      decision: 'rejected',
+      edited: false,
+      originalAmountCents: request.proposedAmountCents,
+      finalAmountCents: null,
+      rejectionReason: humanDecision.rejectionReason,
+    });
+    return;
+  }
+  await appendEvent(options, {
+    type: 'approval_decided',
+    approvalId: request.approvalId,
+    decision: 'approved',
+    edited: humanDecision.finalAmountCents !== request.proposedAmountCents,
+    originalAmountCents: request.proposedAmountCents,
+    finalAmountCents: humanDecision.finalAmountCents,
+    rejectionReason: null,
+  });
+}
+
+export async function appendRefundIssued(
+  options: RunAgentOptions,
+  amountCents: number,
+): Promise<void> {
+  await appendCompleted(
+    options,
+    'refund_issued',
+    `Refund of ${formatCents(amountCents)} issued (mock). No real money moved.`,
+  );
+}
+
+export async function appendRejectedByHuman(options: RunAgentOptions): Promise<void> {
+  await appendCompleted(
+    options,
+    'rejected_by_human',
+    'The refund was rejected. No refund was issued.',
+  );
+}
+
+export async function appendApprovalExpired(options: RunAgentOptions): Promise<void> {
+  await appendEvent(options, {
+    type: 'run_failed',
+    errorCode: 'approval_expired',
+    message: APPROVAL_EXPIRED_MESSAGE,
+  });
+}
+
+export async function appendRefundBlocked(options: RunAgentOptions): Promise<void> {
+  await appendEvent(options, {
+    type: 'run_failed',
+    errorCode: 'refund_blocked',
+    message: REFUND_BLOCKED_MESSAGE,
   });
 }
 

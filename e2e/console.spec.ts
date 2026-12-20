@@ -1,8 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const TOOL_NOT_AVAILABLE = 'The refund tool is not available yet, so no refund was sent.';
-
 test('outside_window finishes, survives reload, and has a trace', async ({ page }) => {
   await page.goto('/');
   await expectNoViolations(page);
@@ -30,11 +28,20 @@ test('an unknown run shows Run not found', async ({ page }) => {
   await expectNoViolations(page);
 });
 
-test('duplicate_charge fails with a plain cause', async ({ page }) => {
+test('duplicate_charge waits for a decision and Stop voids it', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
-  await expect(page.getByText('Failed', { exact: true })).toBeVisible();
-  await expect(page.getByRole('main').getByText(TOOL_NOT_AVAILABLE)).toBeVisible();
+  await expect(page.getByText('Needs your decision', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Approve refund?' })).toBeVisible();
+  await expect(
+    page.getByText('Within 60 days. Refund allowed up to $48.00.', { exact: true }),
+  ).toBeVisible();
+  await expectNoViolations(page);
+
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(page.getByText('Stopped', { exact: true })).toBeVisible();
+  await expect(page.getByText('Approval cancelled.', { exact: true })).toBeVisible();
+  await expect(page.getByText('No refund was issued in this run.', { exact: true })).toBeVisible();
 });
 
 async function expectNoViolations(page: Page): Promise<void> {

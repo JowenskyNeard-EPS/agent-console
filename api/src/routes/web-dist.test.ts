@@ -6,7 +6,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createScriptedProvider } from '../agent/scripted-provider.js';
 import { buildApp } from '../app.js';
-import type { EventStore } from '../events/event-store.js';
+import type { EventStore, RefundRecord } from '../events/event-store.js';
 
 const INDEX_MARKER = 'console-index';
 const ASSET_MARKER = 'console-asset';
@@ -109,6 +109,9 @@ function createIdleEventStore(): EventStore {
     },
     listOpenRunIds(): Promise<string[]> {
       return Promise.resolve([]);
+    },
+    recordRefund(): Promise<RefundRecord> {
+      return Promise.reject(new Error('recordRefund is not used in this test'));
     },
     close(): Promise<void> {
       return Promise.resolve();

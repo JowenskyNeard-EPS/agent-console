@@ -30,7 +30,7 @@ Run from the repo root. Node.js 24 (`.nvmrc`).
 
 ## Rules that must never be broken
 
-- `issue_refund` must not run without a matching `approval_decided: approved` event (gate arrives in a later task).
+- `issue_refund` must not run without a matching `approval_decided: approved` event. The check lives in `api/src/tools/issue-refund.ts`.
 - Events are append-only; UI state is derived from the event list, never stored separately.
 - Never send exception text or unreadable-event reasons to a client.
 - No secrets in the repo; `.env` files are gitignored (only `.env.example` is tracked).
@@ -51,15 +51,16 @@ Merged:
 - Run console UI: pick a scenario, watch the live stream, stop or retry, and inspect the trace and developer view. Approval buttons are not on this screen.
 - Foundation review fixes (error bodies, model outcomes, tool scope, store reads, stream ids)
 - Deploy skeleton
+- Approval gate: a refund proposal is checked by policy, waits for a human decision through `POST /api/runs/:runId/approval`, then runs the mock refund once. The approval card is read-only until the approval UI lands; Stop still works.
 
 Next:
 
-- Approval gate
-- Approval UI
+- Approval UI (Approve, Edit amount, Reject buttons on the card; the route already exists)
 - Live provider
 - Trace view
 - Evals
 - Demo limits
+- Live toggle (kept, not cut)
 - Final deploy
 
 ## Key decisions
@@ -68,7 +69,10 @@ Next:
 - UI state is derived from the server's event list through a data transition table.
 - Live updates use SSE with event ids and Last-Event-ID resume; the client uses fetch, not EventSource.
 - Policy lives in one shared function; the model never sees it, only tool results.
-- `issue_refund` is approval-gated and fails closed until the gate exists.
+- `issue_refund` runs only through the approval gate (`api/src/agent/refund-gate.ts`). The model only proposes. Policy sets the maximum, a human approves or edits within it, and the refund uses the approval's charge and final amount, never the model's.
+- The refund re-reads stored events for a matching `approval_decided: approved` and is recorded once per run and tool call (UNIQUE key in the `refunds` table). With no approval desk wired, it fails closed with `tool_not_available`.
+- `refund_issued` and `rejected_by_human` are written by code after a decision, never by the model.
+- A pending approval is held in memory per run. Stop voids it, a restart closes the run, and it expires after 10 minutes (`approval_expired`) so an abandoned run frees its active-run slot.
 - Public demo uses the scripted provider only; a live model stays off by default and is spend-capped.
 - One tokens file (`web/src/styles/tokens.css`) holds all colors, spacing and type.
 - Host: Render, single service with a persistent disk (deployed and verified: disk persists across redeploys, streaming works through the proxy).

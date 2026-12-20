@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   ApiErrorSchema,
+  ApprovalDecisionRequestSchema,
+  ApprovalDecisionResponseSchema,
   StartRunRequestSchema,
   StartRunResponseSchema,
   StopRunResponseSchema,
@@ -66,5 +68,57 @@ describe('ApiErrorSchema', () => {
 
   it('rejects an unknown field', () => {
     expect(() => ApiErrorSchema.parse({ error: 'invalid_request', detail: 'x' })).toThrow();
+  });
+});
+
+describe('ApprovalDecisionRequestSchema', () => {
+  it('accepts an approval with and without an edited amount', () => {
+    const plainApproval = { approvalId: 'approval_call_3', decision: 'approved' };
+    const editedApproval = { ...plainApproval, amountCents: 3000 };
+    expect(ApprovalDecisionRequestSchema.parse(plainApproval)).toEqual(plainApproval);
+    expect(ApprovalDecisionRequestSchema.parse(editedApproval)).toEqual(editedApproval);
+  });
+
+  it('accepts a rejection with an optional reason up to 200 characters', () => {
+    const rejection = { approvalId: 'approval_call_3', decision: 'rejected' };
+    const withReason = { ...rejection, rejectionReason: 'x'.repeat(200) };
+    expect(ApprovalDecisionRequestSchema.parse(rejection)).toEqual(rejection);
+    expect(ApprovalDecisionRequestSchema.parse(withReason)).toEqual(withReason);
+    expect(() =>
+      ApprovalDecisionRequestSchema.parse({ ...rejection, rejectionReason: 'x'.repeat(201) }),
+    ).toThrow();
+  });
+
+  it('rejects fields that disagree with the decision', () => {
+    expect(() =>
+      ApprovalDecisionRequestSchema.parse({
+        approvalId: 'approval_call_3',
+        decision: 'rejected',
+        amountCents: 100,
+      }),
+    ).toThrow();
+    expect(() =>
+      ApprovalDecisionRequestSchema.parse({
+        approvalId: 'approval_call_3',
+        decision: 'approved',
+        rejectionReason: 'no',
+      }),
+    ).toThrow();
+  });
+
+  it('rejects a zero, fractional or negative amount and an unknown field', () => {
+    const approval = { approvalId: 'approval_call_3', decision: 'approved' };
+    expect(() => ApprovalDecisionRequestSchema.parse({ ...approval, amountCents: 0 })).toThrow();
+    expect(() => ApprovalDecisionRequestSchema.parse({ ...approval, amountCents: 1.5 })).toThrow();
+    expect(() => ApprovalDecisionRequestSchema.parse({ ...approval, amountCents: -1 })).toThrow();
+    expect(() => ApprovalDecisionRequestSchema.parse({ ...approval, chargeId: 'x' })).toThrow();
+  });
+});
+
+describe('ApprovalDecisionResponseSchema', () => {
+  it('accepts a run id and an approval id', () => {
+    const body = { runId: 'run-1', approvalId: 'approval_call_3' };
+    expect(ApprovalDecisionResponseSchema.parse(body)).toEqual(body);
+    expect(() => ApprovalDecisionResponseSchema.parse({ ...body, extra: true })).toThrow();
   });
 });

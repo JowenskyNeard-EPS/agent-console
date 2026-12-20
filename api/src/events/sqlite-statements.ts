@@ -70,3 +70,44 @@ export const INSERT_EVENT_SQL = `
 INSERT INTO events (run_id, id, at, v, type, payload)
 VALUES (?, ?, ?, ?, ?, ?)
 `;
+
+// The key is run id plus tool call id, so a repeated call can never refund twice.
+export const CREATE_REFUNDS_TABLE_SQL = `
+CREATE TABLE IF NOT EXISTS refunds (
+  refund_id TEXT NOT NULL PRIMARY KEY,
+  run_id TEXT NOT NULL,
+  call_id TEXT NOT NULL,
+  charge_id TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
+  at TEXT NOT NULL,
+  UNIQUE (run_id, call_id)
+) STRICT
+`;
+
+export const REJECT_REFUND_UPDATE_SQL = `
+CREATE TRIGGER IF NOT EXISTS refunds_reject_update
+BEFORE UPDATE ON refunds
+BEGIN
+  SELECT RAISE(ABORT, 'refunds are append-only');
+END
+`;
+
+export const REJECT_REFUND_DELETE_SQL = `
+CREATE TRIGGER IF NOT EXISTS refunds_reject_delete
+BEFORE DELETE ON refunds
+BEGIN
+  SELECT RAISE(ABORT, 'refunds are append-only');
+END
+`;
+
+export const INSERT_REFUND_SQL = `
+INSERT INTO refunds (refund_id, run_id, call_id, charge_id, amount_cents, at)
+VALUES (?, ?, ?, ?, ?, ?)
+ON CONFLICT DO NOTHING
+`;
+
+export const READ_REFUND_SQL = `
+SELECT refund_id, charge_id, amount_cents
+FROM refunds
+WHERE run_id = ? AND call_id = ?
+`;

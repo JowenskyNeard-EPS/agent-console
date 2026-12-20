@@ -1,5 +1,5 @@
 import type { NewEvent, ReadEventResult, StoredEvent } from '@console/shared';
-import type { EventStore } from '../events/event-store.js';
+import type { EventStore, RefundRecord, RefundRequest } from '../events/event-store.js';
 
 type Listener = () => void;
 
@@ -40,6 +40,9 @@ export function createNotifyingEventStore(eventStore: EventStore): NotifyingEven
     },
     listOpenRunIds(): Promise<string[]> {
       return eventStore.listOpenRunIds();
+    },
+    recordRefund(request: RefundRequest): Promise<RefundRecord> {
+      return eventStore.recordRefund(request);
     },
     close(): Promise<void> {
       watches.clear();

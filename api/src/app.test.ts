@@ -3,7 +3,7 @@ import { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createScriptedProvider } from './agent/scripted-provider.js';
 import { ROUTE_PARAM_LIMIT, buildApp } from './app.js';
-import type { EventStore } from './events/event-store.js';
+import type { EventStore, RefundRecord } from './events/event-store.js';
 
 const SECRET_STORE_ERROR = 'secret path /var/db.sqlite';
 
@@ -130,6 +130,7 @@ function createSecretThrowingStore(): EventStore {
     runExists: failure,
     countRuns: failure,
     listOpenRunIds: failure,
+    recordRefund: failure,
     close(): Promise<void> {
       return Promise.resolve();
     },
@@ -152,6 +153,9 @@ function createIdleEventStore(): EventStore {
     },
     listOpenRunIds(): Promise<string[]> {
       return Promise.resolve([]);
+    },
+    recordRefund(): Promise<RefundRecord> {
+      return Promise.reject(new Error('recordRefund is not used in this test'));
     },
     close(): Promise<void> {
       return Promise.resolve();

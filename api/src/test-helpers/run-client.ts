@@ -45,3 +45,15 @@ export function runEventsFrom(messages: SseMessage[]): StoredEvent[] {
 export async function stopRun(baseUrl: string, runId: string): Promise<Response> {
   return fetch(`${baseUrl}/api/runs/${runId}/stop`, { method: 'POST' });
 }
+
+export async function postApproval(
+  baseUrl: string,
+  runId: string,
+  body: unknown,
+): Promise<Response> {
+  return fetch(`${baseUrl}/api/runs/${runId}/approval`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}

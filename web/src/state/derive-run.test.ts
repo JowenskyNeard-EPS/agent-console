@@ -114,6 +114,12 @@ describe('derived run view', () => {
     );
     expect(failureCauseText('provider_error')).toBe('The model could not complete the run.');
     expect(failureCauseText('model_down')).toBe('The run failed.');
+    expect(failureCauseText('approval_expired')).toBe(
+      'No decision was made in time, so no refund was sent.',
+    );
+    expect(failureCauseText('refund_blocked')).toBe(
+      'The refund was blocked because no matching approval was found.',
+    );
   });
 
   it('explains a server restart and states that no refund was issued', () => {

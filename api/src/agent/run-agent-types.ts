@@ -1,5 +1,6 @@
 import type { JsonValue, ToolName } from '@console/shared';
 import type { EventStore } from '../events/event-store.js';
+import type { ApprovalDesk } from '../runs/approval-desk.js';
 import type { ToolResult } from '../tools/tool.js';
 import type { ConversationMessage, ModelProvider, ModelStep } from './model-provider.js';
 
@@ -9,6 +10,8 @@ export type RunAgentOptions = {
   retryOf: string | null;
   eventStore: EventStore;
   modelProvider: ModelProvider;
+  // Without a desk, issue_refund fails closed: no approval can be asked for, so no refund runs.
+  approvalDesk?: ApprovalDesk;
   signal?: AbortSignal;
   now?: string;
   createCallId?: () => string;
