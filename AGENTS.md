@@ -71,7 +71,7 @@ Next:
 - `issue_refund` is approval-gated and fails closed until the gate exists.
 - Public demo uses the scripted provider only; a live model stays off by default and is spend-capped.
 - One tokens file (`web/src/styles/tokens.css`) holds all colors, spacing and type.
-- Host: Render, single service with a persistent disk (chosen, not yet deployed).
+- Host: Render, single service with a persistent disk (deployed and verified: disk persists across redeploys, streaming works through the proxy).
 - No Docker, no router or state library, no CSS framework.
 
 ## Where details live
