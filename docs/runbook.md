@@ -15,8 +15,6 @@ Complete this checklist in the live-provider task.
 
 ## Deploy (Render)
 
-Do not share the URL publicly until demo limits (per-visitor) are done.
-
 - [x] In the Render Dashboard, choose New, then Blueprint. Select this repo and apply `render.yaml` from the repo root. That creates one Node web service named `agent-console` (region `oregon` unless you change the comment in the file).
 - [x] Open the service, then Disks. Confirm a disk named `data` is attached at `/var/data`.
 - [x] Find the billing alert. From the workspace home, open Billing (usage and invoices) and Integrations, then Notifications (deploy failures and disk-usage notices). Record where a spend alert is, or that none exists. Render's notification list has no spend-threshold billing alert.
@@ -31,16 +29,30 @@ Set these in the host dashboard (values and suggestions are in the demo limits P
 
 ### Check TRUST_PROXY_HOPS
 
-Do not guess the number. Render puts a proxy in front of the service, so the socket address is the proxy's.
+Recorded value on Render: `TRUST_PROXY_HOPS=2`, checked on Dec 21, 2026.
 
-1. Set `TRUST_PROXY_HOPS=1` and redeploy.
-2. From one network (for example home Wi-Fi), start runs on the live URL until you see "Too many runs. Try again in N seconds."
-3. Right away, from a second network (for example a phone on mobile data, Wi-Fi off), start a run. It must start.
-4. If the second network is also limited, every visitor shares one address: the hop count is too low. Do not raise the limits to hide it; record what you saw and ask before changing the number.
-5. Check the count is not too high. From the first network, while it is still limited, send a start with a made-up header: `curl -i -X POST https://<the service host>/api/runs -H 'content-type: application/json' -H 'X-Forwarded-For: 192.0.2.123' -d '{"scenarioId":"duplicate_charge"}'`. It must still answer `429` with `rate_limited`. If it starts a run, anyone can fake their address: set `TRUST_PROXY_HOPS` back to 0 and ask before trying another number.
-6. Record the value and the date here.
+With `TRUST_PROXY_HOPS=1` and with `0`, seven starts in a row from one network all answered `201`: every request looked like a new visitor, so the per-visitor limits never applied. With `2`, all three checks below passed. From those results, Render seems to put two proxy layers in front of the service, with the addresses nearest the service changing from one request to the next. That is worked out from the Dec 21 results, not confirmed by Render.
 
-With `TRUST_PROXY_HOPS=0` every visitor behind the proxy counts as one visitor, so the limits apply to everyone together.
+Do not guess the number. Run this check again after any change to the host or its proxy setup, starting from the recorded value.
+
+1. Confirm `TRUST_PROXY_HOPS` on the host is the recorded value. If you changed it, redeploy.
+2. From one network (for example home Wi-Fi), send 7 starts, 3 seconds apart. 7 is one more than the default `RATE_LIMIT_RUNS_PER_MINUTE` of 6; if the host sets a different value, use one more than that. `outside_window` ends without waiting for an approval, so it holds no active-run slot and the last start shows the rate limit, not `visitor_busy`.
+
+   ```sh
+   for i in 1 2 3 4 5 6 7; do
+     curl -s -w ' %{http_code}\n' -X POST https://<the service host>/api/runs \
+       -H 'content-type: application/json' -d '{"scenarioId":"outside_window"}'
+     sleep 3
+   done
+   ```
+
+   Each line prints the response body and the status. The first six end in `201` and the last is `{"error":"rate_limited",...} 429`. A `429` with `demo_busy` is a global cap, not the rate limit: see [Reset the demo database](#reset-the-demo-database) and check again. If every line ends in `201`, every request looks like a new visitor and the hop count is wrong (on Render, `1` and `0` both did this). Record what you saw and ask before changing the number.
+
+3. Right after the loop, check the count is not too high. The limit lifts about a minute after the first start, so do this before the next step. From the same network, send a start with a made-up header: `curl -i -X POST https://<the service host>/api/runs -H 'content-type: application/json' -H 'X-Forwarded-For: 192.0.2.123' -d '{"scenarioId":"outside_window"}'`. It must still answer `429` with `rate_limited`. If it starts a run, anyone can fake their address: set `TRUST_PROXY_HOPS` back to 0 and ask before trying another number. If it answers `429` with anything other than `rate_limited`, or more than a minute has passed, run the loop again and repeat this step.
+4. Then, from a second network (for example a phone on mobile data, Wi-Fi off), start a run on the live URL. It must start. If it is also limited, every visitor shares one address and the hop count is too low. Do not raise the limits to hide it; record what you saw and ask before changing the number.
+5. Record the value and the date in the line at the top of this section.
+
+What `TRUST_PROXY_HOPS=0` does depends on the proxy. Behind one proxy with a fixed address, every visitor counts as one visitor, so the limits apply to everyone together. On Render the Dec 21 results suggest the nearest address changes per request, so with `0` every request counts as a new visitor and only the global caps (`MAX_ACTIVE_RUNS`, `MAX_OPEN_STREAMS`, `MAX_STORED_RUNS`) still apply. With `0` the server ignores `X-Forwarded-For`, so a made-up header changes nothing, which is why it is the value to fall back to.
 
 ## Reset the demo database
 
