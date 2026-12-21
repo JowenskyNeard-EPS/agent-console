@@ -27,6 +27,7 @@ alwaysApply: false
 - No generics, conditional types or mapped types unless the feature needs them. Explain any you add in a comment.
 - Give every exported function an explicit return type.
 - Comments say why, never what. Do not write comments that restate the code.
+- Source files stay under 300 lines. Test files are exempt. Split a file by responsibility before it passes 300.
 
 # Strictness
 - Strict TypeScript. No `any`, no non-null assertions, no `@ts-ignore`, no `eslint-disable`. If one is truly needed, stop and report it under UNSURE.
