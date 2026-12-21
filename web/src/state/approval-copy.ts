@@ -10,6 +10,10 @@ export const AMOUNT_FIELD_LABEL = 'Refund amount in dollars';
 export const REASON_FIELD_LABEL = 'Reason (optional)';
 export const INVALID_AMOUNT_TEXT = 'Not allowed: enter an amount in dollars and cents, like 30.00.';
 
+// Up to $9,999,999.99. Far above any charge, but stops runaway input.
+export const MAX_AMOUNT_TEXT_LENGTH = 10;
+const MAX_DOLLAR_DIGITS = 7;
+
 type DecisionFailureReason = Extract<DecideApprovalResult, { ok: false }>['reason'];
 
 export function approveLabel(amountCents: number): string {
@@ -18,6 +22,30 @@ export function approveLabel(amountCents: number): string {
 
 export function maximumAllowedText(maxAllowedAmountCents: number): string {
   return `Maximum allowed: ${formatCents(maxAllowedAmountCents)}`;
+}
+
+// A plain text field, not type="number", so the scroll wheel and arrow keys never change the
+// amount. Each keystroke must still read as dollars and cents being typed: digits, then at most
+// one point and two decimals. Anything else is ignored and the field keeps its last value.
+export function isAmountDraft(text: string): boolean {
+  if (text.length > MAX_AMOUNT_TEXT_LENGTH) {
+    return false;
+  }
+  const [dollarText = '', centText, ...extraParts] = text.split('.');
+  if (extraParts.length > 0) {
+    return false;
+  }
+  if (!isDigitsOnly(dollarText) || dollarText.length > MAX_DOLLAR_DIGITS) {
+    return false;
+  }
+  if (centText === undefined) {
+    return true;
+  }
+  return isDigitsOnly(centText) && centText.length <= 2;
+}
+
+function isDigitsOnly(text: string): boolean {
+  return /^\d*$/.test(text);
 }
 
 // Dollars are typed as text and turned into whole cents without floating point math.

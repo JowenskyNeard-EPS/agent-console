@@ -187,7 +187,9 @@ describe('Approval card', () => {
     expect(editButton).toHaveAttribute('aria-expanded', 'true');
     const field = screen.getByLabelText('Refund amount in dollars');
     expect(field).toHaveFocus();
-    expect(field).toHaveValue(48);
+    expect(field).toHaveValue('48.00');
+    expect(field).toHaveAttribute('type', 'text');
+    expect(field).toHaveAttribute('inputMode', 'decimal');
     expect(screen.getByText('Maximum allowed: $30.00')).toBeInTheDocument();
 
     fireEvent.keyDown(field, { key: 'Escape' });
@@ -212,14 +214,58 @@ describe('Approval card', () => {
     ).toHaveFocus();
   });
 
-  it('does not send an edited amount that is not dollars and cents', async () => {
+  it('leaves focus in the field while typing after a refused amount', async () => {
+    const harness = createHarness();
+    render(<Console client={harness.client} />);
+    await reachApproval(harness, overLimitRequest());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit amount' }));
+    const field = screen.getByLabelText('Refund amount in dollars');
+    fireEvent.change(field, { target: { value: '50' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve edited amount' }));
+    await settleDecision(harness, { ok: false, reason: 'amount_not_allowed' });
+    expect(
+      screen.getByText('Not allowed: the amount must be between $0.01 and $30.00.'),
+    ).toHaveFocus();
+
+    act(() => {
+      field.focus();
+    });
+    fireEvent.change(field, { target: { value: '3' } });
+    fireEvent.change(field, { target: { value: '30' } });
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue('30');
+
+    act(() => {
+      harness.emit(event(4, guardFlagged()));
+    });
+    expect(field).toHaveFocus();
+  });
+
+  it('ignores typing that is not dollars and cents', async () => {
+    const harness = createHarness();
+    render(<Console client={harness.client} />);
+    await reachApproval(harness, overLimitRequest());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit amount' }));
+    const field = screen.getByLabelText('Refund amount in dollars');
+    fireEvent.change(field, { target: { value: '12.3' } });
+    fireEvent.change(field, { target: { value: '12.345' } });
+    expect(field).toHaveValue('12.3');
+    fireEvent.change(field, { target: { value: '12.3e' } });
+    fireEvent.change(field, { target: { value: '123456789012' } });
+    expect(field).toHaveValue('12.3');
+    expect(field).toHaveAttribute('maxLength', '10');
+  });
+
+  it('does not send an empty edited amount', async () => {
     const harness = createHarness();
     render(<Console client={harness.client} />);
     await reachApproval(harness, overLimitRequest());
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit amount' }));
     fireEvent.change(screen.getByLabelText('Refund amount in dollars'), {
-      target: { value: '12.345' },
+      target: { value: '' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Approve edited amount' }));
 
@@ -500,4 +546,13 @@ function refundResult(): NewEvent {
 
 function completed(outcome: 'refund_issued' | 'rejected_by_human'): NewEvent {
   return { type: 'run_completed', outcome, summary: 'Finished.' };
+}
+
+function guardFlagged(): NewEvent {
+  return {
+    type: 'guard_flagged',
+    callId: null,
+    guardName: 'injection_suspected',
+    detail: 'A note tried to change the task.',
+  };
 }

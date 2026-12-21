@@ -4,6 +4,7 @@ import {
   decisionErrorText,
   decisionSummaryText,
   formatCentsForInput,
+  isAmountDraft,
   parseDollarsToCents,
 } from './approval-copy.js';
 import { storedEvent } from './sample-events.js';
@@ -22,6 +23,31 @@ describe('parseDollarsToCents', () => {
     expect(parseDollarsToCents('-5')).toBeNull();
     expect(parseDollarsToCents('1e3')).toBeNull();
     expect(parseDollarsToCents('$5')).toBeNull();
+  });
+});
+
+describe('isAmountDraft', () => {
+  it('accepts dollars and cents while they are being typed', () => {
+    for (const text of ['', '3', '30', '30.', '30.5', '30.50', '.5', '9999999.99']) {
+      expect(isAmountDraft(text)).toBe(true);
+    }
+  });
+
+  it('refuses anything else, including very long numbers', () => {
+    const refused = [
+      '30.505',
+      '3.0.0',
+      '-5',
+      '1e3',
+      '$5',
+      '30,00',
+      ' 30',
+      '12345678',
+      '9999999.999',
+    ];
+    for (const text of refused) {
+      expect(isAmountDraft(text)).toBe(false);
+    }
   });
 });
 

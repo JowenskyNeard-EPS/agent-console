@@ -130,7 +130,7 @@ Heading (h3, focus target): "Approve refund?" Content in a definition list:
 Buttons, left to right:
 
 1. "Approve $X": the amount is in the label. One press.
-2. "Edit amount": reveals a number field (step 0.01), the helper "Maximum allowed: $Y", "Approve edited amount" and "Cancel".
+2. "Edit amount": reveals an amount field, the helper "Maximum allowed: $Y", "Approve edited amount" and "Cancel". The field is a text field with a decimal keypad, not a native number input, so scrolling or arrow keys never change the amount. It takes only dollars and cents (digits, one point, at most two decimals, at most $9,999,999.99); other keystrokes are ignored.
 3. "Reject": reveals an optional reason field (200 characters), "Confirm reject" and "Cancel".
 
 Rules:

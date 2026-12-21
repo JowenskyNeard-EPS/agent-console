@@ -6,6 +6,7 @@ import {
 } from '@console/shared';
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
@@ -24,6 +25,8 @@ import {
   EDIT_AMOUNT_LABEL,
   formatCentsForInput,
   INVALID_AMOUNT_TEXT,
+  isAmountDraft,
+  MAX_AMOUNT_TEXT_LENGTH,
   maximumAllowedText,
   parseDollarsToCents,
   REASON_FIELD_LABEL,
@@ -54,7 +57,7 @@ type ApprovalForm = {
   errorText: string | null;
   amountText: string;
   reasonText: string;
-  setAmountText: (text: string) => void;
+  changeAmountText: (text: string) => void;
   setReasonText: (text: string) => void;
   openStep: (step: 'editing' | 'rejecting') => void;
   closeStep: () => void;
@@ -215,15 +218,15 @@ function EditPanel({
         <span>{AMOUNT_FIELD_LABEL}</span>
         <input
           ref={fieldRef}
-          type="number"
+          type="text"
           inputMode="decimal"
-          step="0.01"
-          min="0.01"
+          autoComplete="off"
+          maxLength={MAX_AMOUNT_TEXT_LENGTH}
           value={form.amountText}
           disabled={isBusy}
           aria-describedby={describedBy(MAXIMUM_HELP_ID, form.errorText)}
           aria-invalid={form.errorText !== null}
-          onChange={(changeEvent) => form.setAmountText(changeEvent.target.value)}
+          onChange={(changeEvent) => form.changeAmountText(changeEvent.target.value)}
         />
       </label>
       <p id={MAXIMUM_HELP_ID} className="muted">
@@ -359,7 +362,11 @@ function useApprovalForm(approval: ApprovalRequestEvent, onDecide: DecideApprova
     errorText: decision.errorText,
     amountText,
     reasonText,
-    setAmountText,
+    changeAmountText: (text) => {
+      if (isAmountDraft(text)) {
+        setAmountText(text);
+      }
+    },
     setReasonText,
     openStep: (nextStep) => moveToStep(nextStep, nextStep === 'editing' ? 'amount' : 'reason'),
     closeStep: () => moveToStep('choosing', step === 'editing' ? 'edit' : 'reject'),
@@ -470,7 +477,12 @@ function useFormRefs(): FormRefs {
   const amountFieldRef = useRef<HTMLInputElement>(null);
   const reasonFieldRef = useRef<HTMLInputElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
-  return { editButtonRef, rejectButtonRef, amountFieldRef, reasonFieldRef, errorRef };
+  // One object for the card's lifetime. A new object each render would re-run the focus effect
+  // on every keystroke and pull focus back to the last target.
+  return useMemo(
+    () => ({ editButtonRef, rejectButtonRef, amountFieldRef, reasonFieldRef, errorRef }),
+    [],
+  );
 }
 
 // Focus moves after the render that shows its target, so the element exists when it is focused.
