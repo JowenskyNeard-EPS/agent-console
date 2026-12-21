@@ -36,8 +36,9 @@ Do not guess the number. Render puts a proxy in front of the service, so the soc
 1. Set `TRUST_PROXY_HOPS=1` and redeploy.
 2. From one network (for example home Wi-Fi), start runs on the live URL until you see "Too many runs. Try again in N seconds."
 3. Right away, from a second network (for example a phone on mobile data, Wi-Fi off), start a run. It must start.
-4. If the second network is also limited, every visitor shares one address: the hop count is wrong. Do not raise the limits to hide it; record what you saw and ask before changing the number.
-5. Record the value and the date here.
+4. If the second network is also limited, every visitor shares one address: the hop count is too low. Do not raise the limits to hide it; record what you saw and ask before changing the number.
+5. Check the count is not too high. From the first network, while it is still limited, send a start with a made-up header: `curl -i -X POST https://<the service host>/api/runs -H 'content-type: application/json' -H 'X-Forwarded-For: 192.0.2.123' -d '{"scenarioId":"duplicate_charge"}'`. It must still answer `429` with `rate_limited`. If it starts a run, anyone can fake their address: set `TRUST_PROXY_HOPS` back to 0 and ask before trying another number.
+6. Record the value and the date here.
 
 With `TRUST_PROXY_HOPS=0` every visitor behind the proxy counts as one visitor, so the limits apply to everyone together.
 

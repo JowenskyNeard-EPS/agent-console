@@ -10,7 +10,7 @@ export const RECONNECTING_TEXT = 'Connection lost. Reconnecting...';
 export const RUN_NOT_FOUND = 'Run not found';
 export const CHOOSE_SCENARIO = 'Choose a scenario';
 export const BUSY_TEXT = 'The demo is busy. Try again shortly.';
-export const DEMO_BUSY_TEXT = 'Too many runs. Try again shortly.';
+export const DEMO_BUSY_TEXT = 'The demo is busy. Try again shortly.';
 export const VISITOR_BUSY_TEXT =
   'You already have a run in progress. Stop it or wait for it to finish.';
 

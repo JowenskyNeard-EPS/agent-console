@@ -130,7 +130,7 @@ describe('Console', () => {
     expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled();
   });
 
-  it('keeps the existing text for demo_busy', async () => {
+  it('says the demo is busy when the server answers demo_busy', async () => {
     const client: RunClient = {
       startRun: () => Promise.resolve({ ok: false, reason: 'busy' }),
       stopRun: () => Promise.resolve({ ok: false, reason: 'failed' }),
@@ -139,7 +139,7 @@ describe('Console', () => {
     };
     render(<Console client={client} />);
     fireEvent.click(screen.getByRole('button', { name: 'Run' }));
-    expect(await screen.findByText('Too many runs. Try again shortly.')).toBeInTheDocument();
+    expect(await screen.findByText('The demo is busy. Try again shortly.')).toBeInTheDocument();
   });
 
   it('shows Run not found and returns to idle without starting', async () => {

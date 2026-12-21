@@ -102,7 +102,7 @@ Request:
 
 ## Demo limits
 
-Per-visitor limits keep one visitor from using up the demo. There is no sign-in: a visitor is the client address Fastify reports as `request.ip`. Addresses are kept in memory only, never in events, the database, error bodies or log lines (the request log line keeps only the method and url). Rate-limit memory is bounded: starts older than an hour are dropped, and at most 10000 visitors are tracked (the least recently seen is dropped first). Limits reset when the server restarts.
+Per-visitor limits keep one visitor from using up the demo. There is no sign-in: a visitor is the client address Fastify reports as `request.ip`. An IPv4 address is one visitor. Every IPv6 address in the same /64 is one visitor, because one person usually holds a whole /64 and can switch addresses inside it; an IPv4-mapped IPv6 address counts as its IPv4 address. Addresses are kept in memory only, never in events, the database, error bodies or log lines (the request log line keeps only the method and url). Rate-limit memory is bounded: starts older than an hour are dropped, and at most 10000 visitors are tracked (the least recently seen is dropped first). Limits reset when the server restarts.
 
 The server reads these at startup. A missing or blank value uses the default. Any other value outside the range stops startup with a message that names the variable.
 

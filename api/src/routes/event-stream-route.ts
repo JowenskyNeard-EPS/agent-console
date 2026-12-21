@@ -1,5 +1,6 @@
 import type { ServerResponse } from 'node:http';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { readVisitorKey } from '../limits/visitor-key.js';
 import type { NotifyingEventStore } from '../runs/event-notifier.js';
 import type { RunRegistry } from '../runs/run-registry.js';
 import { readRunId, sendApiError } from './api-response.js';
@@ -55,7 +56,7 @@ async function handleEventStream(
   openEventStream(reply, options, {
     runId,
     afterEventId: cursor.afterEventId,
-    visitor: request.ip,
+    visitor: readVisitorKey(request.ip),
   });
 }
 
@@ -78,7 +79,7 @@ async function isCaughtUpPastTerminal(
 type StreamTarget = {
   runId: string;
   afterEventId: number;
-  // The client address. It is used for the per-visitor cap and never written anywhere.
+  // The visitor key from the client address. Used for the per-visitor cap, never written.
   visitor: string;
 };
 

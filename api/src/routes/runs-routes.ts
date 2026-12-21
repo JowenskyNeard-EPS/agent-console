@@ -11,6 +11,7 @@ import {
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { EventStore } from '../events/event-store.js';
 import { acquireStartSlot, type StartLimits, type StartSlot } from '../limits/start-limits.js';
+import { readVisitorKey } from '../limits/visitor-key.js';
 import type { ApprovalDesk } from '../runs/approval-desk.js';
 import type { RunRegistry, StartRunResult } from '../runs/run-registry.js';
 import type { StoredRunWatch } from '../runs/stored-run-watch.js';
@@ -72,13 +73,13 @@ async function handleStartRun(
   await startAndReply(reply, options, { request: startRequest, slot });
 }
 
-// request.ip is the client address. It is only used as an in-memory key.
+// request.ip is the client address (IPv6 grouped by /64). It is only used as an in-memory key.
 function acquireVisitorSlot(
   request: FastifyRequest,
   reply: FastifyReply,
   options: RunRouteOptions,
 ): StartSlot | undefined {
-  const result = acquireStartSlot(options.startLimits, request.ip);
+  const result = acquireStartSlot(options.startLimits, readVisitorKey(request.ip));
   if (result.ok) {
     return result.slot;
   }

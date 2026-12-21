@@ -206,7 +206,7 @@ Developer view:
 | Live closed        | "Live model: closed."                                                                  |
 | Rate limited       | "Too many runs. Try again in N seconds." (N from the response; "1 second" when N is 1) |
 | Visitor busy       | "You already have a run in progress. Stop it or wait for it to finish."                |
-| Demo busy          | "Too many runs. Try again shortly."                                                    |
+| Demo busy          | "The demo is busy. Try again shortly."                                                 |
 | Stream cap reached | "The demo is busy. Try again shortly."                                                 |
 | Live run busy      | "A live run is already in progress. Try again when it finishes."                       |
 | Stream dropped     | "Connection lost. Reconnecting..." then resumes from the last event.                   |

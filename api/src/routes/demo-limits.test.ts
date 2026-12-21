@@ -169,6 +169,28 @@ describe('demo limits', () => {
     await otherVisitor.body?.cancel();
   });
 
+  it('counts every IPv6 address in one /64 as one visitor', async () => {
+    running = await openApp({ runsPerMinute: 1 });
+    const first = await injectStart(running.app, { remoteAddress: '2001:db8:1:2::10' });
+    expect(first.statusCode).toBe(201);
+    const sameBlock = await injectStart(running.app, { remoteAddress: '2001:db8:1:2:abcd::99' });
+    expect(sameBlock.json()).toMatchObject({ error: 'rate_limited' });
+    const otherBlock = await injectStart(running.app, { remoteAddress: '2001:db8:1:3::10' });
+    expect(otherBlock.statusCode).toBe(201);
+  });
+
+  it('applies the per-visitor stream cap to a whole IPv6 /64', async () => {
+    running = await openApp({ trustProxyHops: 1, maxOpenStreamsPerVisitor: 1 });
+    const started = await injectStart(running.app, { remoteAddress: VISITOR_A });
+    const runId = readRunId(started.body);
+    const firstStream = await streamWithForwardedFor(running, runId, '2001:db8:5:6::1');
+    expect(firstStream.status).toBe(200);
+    const sameBlock = await streamWithForwardedFor(running, runId, '2001:db8:5:6::2');
+    expect(sameBlock.status).toBe(429);
+    expect(await sameBlock.json()).toEqual({ error: 'stream_limit' });
+    await firstStream.body?.cancel();
+  });
+
   it('ignores a forged X-Forwarded-For at 0 hops', async () => {
     running = await openApp({ runsPerMinute: 1 });
     const first = await injectStart(running.app, {
