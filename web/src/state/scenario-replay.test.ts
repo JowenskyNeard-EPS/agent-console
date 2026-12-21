@@ -1,12 +1,7 @@
 import type { NewEvent, StoredEvent } from '@console/shared';
 import { describe, expect, it } from 'vitest';
-import {
-  failureCauseText,
-  guardNoticeText,
-  GUARD_NOTICE,
-  outcomeSummaryText,
-  runFailureText,
-} from './run-copy.js';
+import { guardNoticeText, GUARD_NOTICE, outcomeSummaryText, runFailureText } from './run-copy.js';
+import { failureCauseText } from './failure-copy.js';
 import { reduceRun } from './run-state.js';
 import { storedEvent } from './sample-events.js';
 import { buildToolRows } from './tool-rows.js';

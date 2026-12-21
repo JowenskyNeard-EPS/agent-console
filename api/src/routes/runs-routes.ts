@@ -61,6 +61,10 @@ async function handleStartRun(
     sendApiError(reply, 429, 'demo_busy');
     return;
   }
+  if (!result.ok && result.error === 'live_busy') {
+    sendApiError(reply, 429, 'live_busy');
+    return;
+  }
   if (!result.ok) {
     sendApiError(reply, 500, 'run_not_started');
     return;

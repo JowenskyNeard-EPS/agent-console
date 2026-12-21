@@ -5,6 +5,7 @@ import Fastify, {
   type FastifyServerOptions,
 } from 'fastify';
 import type { ModelProvider } from './agent/model-provider.js';
+import type { SpendLimits } from './agent/spend-limits.js';
 import type { EventStore } from './events/event-store.js';
 import { sendApiError } from './routes/api-response.js';
 import { registerEventStreamRoute } from './routes/event-stream-route.js';
@@ -30,6 +31,8 @@ export type BuildAppOptions = {
   logger: FastifyServerOptions['logger'];
   eventStore: EventStore;
   modelProvider: ModelProvider;
+  // Set only for the live provider: caps model calls and daily tokens, one run at a time.
+  spendLimits?: SpendLimits;
   maxActiveRuns?: number;
   maxOpenStreams?: number;
   flushIntervalMs?: number;
@@ -85,6 +88,7 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     approvalDesk,
     reportError,
     maxActiveRuns: settings.maxActiveRuns,
+    spendLimits: options.spendLimits,
   });
   const streamGate = createStreamGate(settings.maxOpenStreams);
   registerShutdown(app, registry, streamGate, notifyingStore);

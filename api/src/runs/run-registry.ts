@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { ModelProvider } from '../agent/model-provider.js';
+import type { SpendLimits } from '../agent/spend-limits.js';
 import { PROVIDER_ERROR_MESSAGE, runAgent } from '../agent/run-agent.js';
 import type { ApprovalDesk } from './approval-desk.js';
 import type { NotifyingEventStore } from './event-notifier.js';
@@ -7,7 +8,7 @@ import type { NotifyingEventStore } from './event-notifier.js';
 const START_WAIT_MS = 10000;
 
 export type StartRunResult =
-  { ok: true; runId: string } | { ok: false; error: 'demo_busy' | 'run_not_started' };
+  { ok: true; runId: string } | { ok: false; error: 'demo_busy' | 'live_busy' | 'run_not_started' };
 
 type ActiveRun = {
   abortController: AbortController;
@@ -21,6 +22,8 @@ type RunRegistryOptions = {
   approvalDesk: ApprovalDesk;
   reportError: (error: unknown) => void;
   maxActiveRuns: number;
+  // Set only for the live provider. It also limits the server to one active run.
+  spendLimits?: SpendLimits;
 };
 
 type RunRegistryContext = {
@@ -86,6 +89,9 @@ function startRegisteredRun(
   request: StartRequest,
 ): Promise<StartRunResult> {
   // Reserve before any await so two starts cannot both pass the cap.
+  if (context.options.spendLimits !== undefined && countActiveRuns(context.runs) >= 1) {
+    return Promise.resolve({ ok: false, error: 'live_busy' });
+  }
   if (countActiveRuns(context.runs) >= context.options.maxActiveRuns) {
     return Promise.resolve({ ok: false, error: 'demo_busy' });
   }
@@ -125,6 +131,8 @@ function beginAgentRun(context: RunRegistryContext, launch: RunLaunch): Startup 
     eventStore: context.options.eventStore,
     modelProvider: context.options.modelProvider,
     approvalDesk: context.options.approvalDesk,
+    spendLimits: context.options.spendLimits,
+    mode: context.options.spendLimits === undefined ? 'demo' : 'live',
     signal: launch.abortController.signal,
     reportError: context.options.reportError,
   }).then(

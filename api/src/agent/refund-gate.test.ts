@@ -227,7 +227,7 @@ const outsideWindowRefundProvider: ModelProvider = {
   async *streamTurn(request): AsyncIterable<ModelStep> {
     await Promise.resolve();
     if (request.messages.length === 1) {
-      yield refundCall('call_1', { chargeId: 'ch_2087', amountCents: 12000 });
+      yield refundCall({ chargeId: 'ch_2087', amountCents: 12000 });
       return;
     }
     yield { kind: 'finish', outcome: 'no_action', summary: 'No refund.' };
@@ -239,22 +239,19 @@ const badArgumentsProvider: ModelProvider = {
   async *streamTurn(request): AsyncIterable<ModelStep> {
     await Promise.resolve();
     if (request.messages.length === 1) {
-      yield refundCall('call_1', { chargeId: 'ch_5200', amountCents: 100 });
+      yield refundCall({ chargeId: 'ch_5200', amountCents: 100 });
       return;
     }
     if (request.messages.length === 3) {
-      yield refundCall('call_2', { chargeId: 'ch_1042', amountCents: 100, approved: true });
+      yield refundCall({ chargeId: 'ch_1042', amountCents: 100, approved: true });
       return;
     }
     yield { kind: 'finish', outcome: 'no_action', summary: 'No refund.' };
   },
 };
 
-function refundCall(
-  callId: string,
-  toolArguments: Record<string, string | number | boolean>,
-): ModelStep {
-  return { kind: 'tool_call', callId, toolName: 'issue_refund', arguments: toolArguments };
+function refundCall(toolArguments: Record<string, string | number | boolean>): ModelStep {
+  return { kind: 'tool_call', toolName: 'issue_refund', arguments: toolArguments };
 }
 
 async function waitForPendingApproval(desk: ApprovalDesk): Promise<void> {

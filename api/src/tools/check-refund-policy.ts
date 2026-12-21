@@ -1,5 +1,9 @@
-import { checkRefundPolicy, findCharge, type Charge } from '@console/shared';
-import { z } from 'zod';
+import {
+  CheckRefundPolicyArgumentsSchema,
+  checkRefundPolicy,
+  findCharge,
+  type Charge,
+} from '@console/shared';
 import {
   invalidArguments,
   toJsonValue,
@@ -8,14 +12,10 @@ import {
   type ToolResult,
 } from './tool.js';
 
-const checkRefundPolicyArgumentsSchema = z.strictObject({
-  chargeId: z.string(),
-});
-
 export const checkRefundPolicyTool: AgentTool = {
   toolName: 'check_refund_policy',
   execute(toolArguments: unknown, context: ToolContext): ToolResult {
-    const parsed = checkRefundPolicyArgumentsSchema.safeParse(toolArguments);
+    const parsed = CheckRefundPolicyArgumentsSchema.safeParse(toolArguments);
     if (!parsed.success) {
       return invalidArguments(parsed.error);
     }

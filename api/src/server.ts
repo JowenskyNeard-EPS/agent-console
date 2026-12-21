@@ -3,9 +3,10 @@ import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
-import { createScriptedProvider } from './agent/scripted-provider.js';
 import { buildApp, DEFAULT_MAX_STORED_RUNS } from './app.js';
 import { createSqliteEventStore } from './events/sqlite-event-store.js';
+import { createModelSetup } from './model-setup.js';
+import { readProviderConfig } from './provider-config.js';
 import { closeOpenRunsAfterRestart } from './runs/restart-sweep.js';
 
 const DEFAULT_PORT = 8787;
@@ -29,17 +30,26 @@ type IntegerRange = {
 };
 
 export async function startServer(env: NodeJS.ProcessEnv = process.env): Promise<FastifyInstance> {
+  // Read first: a live setup with a missing value stops startup before anything opens.
+  const providerConfig = readProviderConfig(env);
   const settings = readServerSettings(env);
   await mkdir(dirname(settings.databasePath), { recursive: true });
   const eventStore = createSqliteEventStore({ databasePath: settings.databasePath });
   await closeOpenRunsAfterRestart(eventStore);
+  const modelSetup = createModelSetup({
+    providerConfig,
+    databasePath: settings.databasePath,
+    stepDelayMs: settings.stepDelayMs,
+  });
   const app = buildApp({
     logger: true,
     eventStore,
-    modelProvider: createScriptedProvider({ stepDelayMs: settings.stepDelayMs }),
+    modelProvider: modelSetup.modelProvider,
+    spendLimits: modelSetup.spendLimits,
     webDistPath: settings.webDistPath,
     maxStoredRuns: settings.maxStoredRuns,
   });
+  app.addHook('onClose', () => modelSetup.close());
   try {
     await app.listen({ port: settings.port, host: settings.host });
   } catch (error: unknown) {

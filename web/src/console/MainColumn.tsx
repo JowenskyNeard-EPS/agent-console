@@ -6,7 +6,13 @@ import type { RunUiState } from '../state/run-state.js';
 import type { ToolRowView } from '../state/tool-rows.js';
 import type { ApprovalRequestEvent, DecideApproval } from './ApprovalCard.js';
 import { CaseCard } from './CaseCard.js';
-import { CHOOSE_SCENARIO, RATE_LIMIT_TEXT, RUN_NOT_FOUND, START_FAILED_TEXT } from './labels.js';
+import {
+  CHOOSE_SCENARIO,
+  LIVE_BUSY_TEXT,
+  RATE_LIMIT_TEXT,
+  RUN_NOT_FOUND,
+  START_FAILED_TEXT,
+} from './labels.js';
 import { RunArea } from './RunArea.js';
 import type { SessionNotice } from './useRunSession.js';
 import { Button } from '../components/Button.js';
@@ -113,6 +119,13 @@ function StartNotice({ notice }: { notice: SessionNotice }): ReactElement | null
     return (
       <Notice tone="warning">
         <p>{RATE_LIMIT_TEXT}</p>
+      </Notice>
+    );
+  }
+  if (notice === 'live_busy') {
+    return (
+      <Notice tone="warning">
+        <p>{LIVE_BUSY_TEXT}</p>
       </Notice>
     );
   }

@@ -3,6 +3,7 @@ import type { EventStore } from '../events/event-store.js';
 import type { ApprovalDesk } from '../runs/approval-desk.js';
 import type { ToolResult } from '../tools/tool.js';
 import type { ConversationMessage, ModelProvider, ModelStep } from './model-provider.js';
+import type { SpendLimits } from './spend-limits.js';
 
 export type RunAgentOptions = {
   runId: string;
@@ -12,6 +13,9 @@ export type RunAgentOptions = {
   modelProvider: ModelProvider;
   // Without a desk, issue_refund fails closed: no approval can be asked for, so no refund runs.
   approvalDesk?: ApprovalDesk;
+  // Present only for the live provider: it caps model calls and the day's token spend.
+  spendLimits?: SpendLimits;
+  mode?: 'demo' | 'live';
   signal?: AbortSignal;
   now?: string;
   createCallId?: () => string;
@@ -23,6 +27,8 @@ export type RunContext = {
   messages: ConversationMessage[];
   now: string;
   chargeId: string;
+  // Tool call ids come from this counter (call_1, call_2, ...), never from the model.
+  toolCallCount: number;
 };
 
 export type ToolCallStep = {

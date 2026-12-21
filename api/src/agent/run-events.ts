@@ -3,11 +3,14 @@ import type { HumanDecision } from '../runs/approval-desk.js';
 import type { ToolResult } from '../tools/tool.js';
 import { findInjectionSignals } from './injection-guard.js';
 import type { RunAgentOptions, RunContext, ToolCallStep } from './run-agent-types.js';
+import type { SpendLimitFailure } from './spend-limits.js';
 
 const TOOL_NOT_AVAILABLE_MESSAGE = 'issue_refund cannot run without the approval gate.';
 const REFUND_BLOCKED_MESSAGE = 'The refund was blocked: no matching approval was found.';
 const APPROVAL_EXPIRED_MESSAGE = 'No decision was made in time. No refund was issued.';
 const INCOMPLETE_TURN_MESSAGE = 'The model turn ended without a tool call or a finish step.';
+const STEP_LIMIT_MESSAGE = 'The run reached its limit of model calls.';
+const DAILY_BUDGET_MESSAGE = "Today's model budget is used up.";
 export const PROVIDER_ERROR_MESSAGE = 'The model provider failed.';
 
 export async function appendGuardFlags(
@@ -44,7 +47,7 @@ export async function appendRunStarted(options: RunAgentOptions): Promise<void> 
   await appendEvent(options, {
     type: 'run_started',
     scenarioId: options.scenarioId,
-    mode: 'demo',
+    mode: options.mode ?? 'demo',
     retryOf: options.retryOf,
   });
 }
@@ -212,6 +215,25 @@ export async function appendRefundBlocked(options: RunAgentOptions): Promise<voi
     type: 'run_failed',
     errorCode: 'refund_blocked',
     message: REFUND_BLOCKED_MESSAGE,
+  });
+}
+
+export async function appendSpendLimitFailure(
+  options: RunAgentOptions,
+  spendLimitFailure: SpendLimitFailure,
+): Promise<void> {
+  if (spendLimitFailure === 'step_limit_reached') {
+    await appendEvent(options, {
+      type: 'run_failed',
+      errorCode: 'step_limit_reached',
+      message: STEP_LIMIT_MESSAGE,
+    });
+    return;
+  }
+  await appendEvent(options, {
+    type: 'run_failed',
+    errorCode: 'daily_budget_exhausted',
+    message: DAILY_BUDGET_MESSAGE,
   });
 }
 

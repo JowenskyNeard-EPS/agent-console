@@ -11,6 +11,7 @@ export const RUN_NOT_FOUND = 'Run not found';
 export const CHOOSE_SCENARIO = 'Choose a scenario';
 export const BUSY_TEXT = 'The demo is busy. Try again shortly.';
 export const RATE_LIMIT_TEXT = 'Too many runs. Try again shortly.';
+export const LIVE_BUSY_TEXT = 'A live run is already in progress. Try again when it finishes.';
 export const START_FAILED_TEXT = 'The run could not be started.';
 export const STREAM_FAILED_TEXT = 'The connection failed.';
 export const STREAM_ERROR_TEXT = 'The run ended unexpectedly.';

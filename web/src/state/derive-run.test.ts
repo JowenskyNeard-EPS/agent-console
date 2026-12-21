@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   announcementFor,
   buildAgentMessages,
-  failureCauseText,
   guardNoticeText,
   GUARD_NOTICE,
   NO_REFUND_TEXT,
@@ -11,6 +10,7 @@ import {
   REFUND_BEFORE_STOP_TEXT,
   refundStatusText,
 } from './run-copy.js';
+import { failureCauseText } from './failure-copy.js';
 import { formatDaysAgo } from './days-ago.js';
 import { storedEvent } from './sample-events.js';
 import { buildToolRows } from './tool-rows.js';
@@ -119,6 +119,12 @@ describe('derived run view', () => {
     );
     expect(failureCauseText('refund_blocked')).toBe(
       'The refund was blocked because no matching approval was found.',
+    );
+    expect(failureCauseText('step_limit_reached')).toBe(
+      'The agent reached its step limit, so the run stopped.',
+    );
+    expect(failureCauseText('daily_budget_exhausted')).toBe(
+      "Today's model budget is used up. Try again tomorrow.",
     );
   });
 
