@@ -162,6 +162,20 @@ describe('Approval card', () => {
     ).toBeInTheDocument();
   });
 
+  it('sends one decision when Approve is pressed twice before the next render', async () => {
+    const harness = createHarness();
+    render(<Console client={harness.client} />);
+    await reachApproval(harness, approvalRequest());
+
+    const approve = screen.getByRole('button', { name: 'Approve $48.00' });
+    act(() => {
+      approve.click();
+      approve.click();
+    });
+
+    expect(harness.decisions).toEqual([{ approvalId: 'approval_1', decision: 'approved' }]);
+  });
+
   it('keeps the card open with an inline error when the server refuses the amount', async () => {
     const harness = createHarness();
     render(<Console client={harness.client} />);
