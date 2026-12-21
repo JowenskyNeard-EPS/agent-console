@@ -8,7 +8,7 @@ import {
   type StoredEvent,
 } from '@console/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { RunClosedError, type EventStore } from '../events/event-store.js';
+import { RunClosedError, type EventStore, type RefundRequest } from '../events/event-store.js';
 import { createSqliteEventStore } from '../events/sqlite-event-store.js';
 import type { ModelProvider, ModelStep } from './model-provider.js';
 import { PROVIDER_ERROR_MESSAGE, runAgent, type RunAgentOptions } from './run-agent.js';
@@ -126,7 +126,7 @@ describe('runAgent', () => {
     });
   });
 
-  it('stops duplicate_charge when issue_refund is not available', async () => {
+  it('fails duplicate_charge closed when no approval desk is connected', async () => {
     const events = await runScenario('run-duplicate', 'duplicate_charge', 'run-earlier');
     expect(eventTypes(events)).toEqual(refundProposalTypes);
     expect(events[0]).toMatchObject({
@@ -143,7 +143,7 @@ describe('runAgent', () => {
     });
   });
 
-  it('stops over_limit when the proposal calls issue_refund', async () => {
+  it('fails over_limit closed when no approval desk is connected', async () => {
     const events = await runScenario('run-over-limit', 'over_limit', null);
     expect(eventTypes(events)).toEqual(refundProposalTypes);
     expectRefundBlocked(events, 'ch_5200');
@@ -476,6 +476,9 @@ function abortAfterEvent(
     listOpenRunIds() {
       return inner.listOpenRunIds();
     },
+    recordRefund(request: RefundRequest) {
+      return inner.recordRefund(request);
+    },
     close() {
       return inner.close();
     },
@@ -503,6 +506,9 @@ function rejectOnAppend(inner: EventStore, failingCall: number): EventStore {
     },
     listOpenRunIds() {
       return inner.listOpenRunIds();
+    },
+    recordRefund(request: RefundRequest) {
+      return inner.recordRefund(request);
     },
     close() {
       return inner.close();
@@ -567,7 +573,7 @@ function expectRefundBlocked(events: StoredEvent[], chargeId: string): void {
     throw new Error('Expected run_failed');
   }
   expect(lastEvent.errorCode).toBe('tool_not_available');
-  expect(lastEvent.message).toBe('issue_refund is not available until the approval gate exists.');
+  expect(lastEvent.message).toBe('issue_refund cannot run without the approval gate.');
   const refundCall = lastToolCall(events);
   expect(refundCall.toolName).toBe('issue_refund');
   expect(refundCall.arguments).toEqual({ chargeId, amountCents: 4800 });

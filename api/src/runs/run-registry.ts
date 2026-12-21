@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { ModelProvider } from '../agent/model-provider.js';
 import { PROVIDER_ERROR_MESSAGE, runAgent } from '../agent/run-agent.js';
+import type { ApprovalDesk } from './approval-desk.js';
 import type { NotifyingEventStore } from './event-notifier.js';
 
 const START_WAIT_MS = 10000;
@@ -17,6 +18,7 @@ type ActiveRun = {
 type RunRegistryOptions = {
   eventStore: NotifyingEventStore;
   modelProvider: ModelProvider;
+  approvalDesk: ApprovalDesk;
   reportError: (error: unknown) => void;
   maxActiveRuns: number;
 };
@@ -122,6 +124,7 @@ function beginAgentRun(context: RunRegistryContext, launch: RunLaunch): Startup 
     retryOf: launch.request.retryOf,
     eventStore: context.options.eventStore,
     modelProvider: context.options.modelProvider,
+    approvalDesk: context.options.approvalDesk,
     signal: launch.abortController.signal,
     reportError: context.options.reportError,
   }).then(

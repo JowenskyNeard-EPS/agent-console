@@ -6,7 +6,7 @@ import {
   type RunOutcome,
   type Scenario,
 } from '@console/shared';
-import type { AgentTool, ToolContext, ToolResult } from '../tools/tool.js';
+import type { AgentTool, ToolContext } from '../tools/tool.js';
 import { getTool } from '../tools/registry.js';
 import type { ModelStep } from './model-provider.js';
 import type {
@@ -17,9 +17,9 @@ import type {
   ToolCallStep,
   TurnDecision,
 } from './run-agent-types.js';
+import { executeRefundProposal } from './refund-gate.js';
 import {
   appendCompleted,
-  appendGuardFlags,
   appendIncompleteTurn,
   appendInterrupted,
   appendModelCall,
@@ -27,9 +27,10 @@ import {
   appendRunStarted,
   appendTextStep,
   appendToolCall,
-  appendToolResult,
   appendToolUnavailable,
 } from './run-events.js';
+import { recordToolResult } from './tool-results.js';
+import { isStopRequested } from './stop-signal.js';
 
 export type { RunAgentOptions } from './run-agent-types.js';
 export { PROVIDER_ERROR_MESSAGE } from './run-events.js';
@@ -174,6 +175,9 @@ async function executeToolCall(
     await appendInterrupted(context.options);
     return 'stop';
   }
+  if (toolCall.toolName === 'issue_refund') {
+    return executeRefundProposal(context, toolCall);
+  }
   const tool = getTool(toolCall.toolName);
   if (tool === undefined) {
     await appendToolUnavailable(context.options);
@@ -201,45 +205,6 @@ function runTool(
   } catch (error) {
     return { isThrown: true, error };
   }
-}
-
-async function recordToolResult(
-  context: RunContext,
-  toolCall: ToolCallStep,
-  result: ToolResult,
-): Promise<void> {
-  const content = toolResultContent(result);
-  await appendToolResult(context.options, toolCall, result);
-  if (result.ok) {
-    await appendGuardFlags(context.options, toolCall.callId, content);
-  }
-  context.messages.push({
-    role: 'assistant_tool_call',
-    callId: toolCall.callId,
-    toolName: toolCall.toolName,
-    arguments: toolCall.arguments,
-  });
-  context.messages.push({
-    role: 'tool_result',
-    callId: toolCall.callId,
-    toolName: toolCall.toolName,
-    ok: result.ok,
-    content,
-  });
-}
-
-function toolResultContent(result: ToolResult): string {
-  if (result.ok) {
-    return JSON.stringify(result.output);
-  }
-  return result.errorMessage;
-}
-
-function isStopRequested(signal: AbortSignal | undefined): boolean {
-  if (signal === undefined) {
-    return false;
-  }
-  return signal.aborted;
 }
 
 function createRandomCallId(): string {

@@ -35,11 +35,16 @@ export {
 export { SCENARIOS, getScenario, hasScenario, type Scenario } from './scenarios.js';
 export {
   ApiErrorSchema,
+  ApprovalDecisionRequestSchema,
+  ApprovalDecisionResponseSchema,
   MAX_ID_LENGTH,
+  MAX_REJECTION_REASON_LENGTH,
   StartRunRequestSchema,
   StartRunResponseSchema,
   StopRunResponseSchema,
   type ApiError,
+  type ApprovalDecisionRequest,
+  type ApprovalDecisionResponse,
   type StartRunRequest,
   type StartRunResponse,
   type StopRunResponse,

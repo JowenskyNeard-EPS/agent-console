@@ -5,7 +5,7 @@ import {
   type StoredEvent,
 } from '@console/shared';
 import { describe, expect, it, vi } from 'vitest';
-import type { EventStore } from '../events/event-store.js';
+import type { EventStore, RefundRecord } from '../events/event-store.js';
 import { closeOpenRunsAfterRestart, SERVER_RESTARTED_MESSAGE } from './restart-sweep.js';
 
 const SECRET_DETAIL = 'secret /var/db.sqlite';
@@ -56,6 +56,9 @@ function createStore(appended: { runId: string; event: NewEvent }[]): EventStore
     },
     listOpenRunIds(): Promise<string[]> {
       return Promise.resolve(['run-first', 'run-second']);
+    },
+    recordRefund(): Promise<RefundRecord> {
+      return Promise.reject(new Error('recordRefund is not used in this test'));
     },
     close(): Promise<void> {
       return Promise.resolve();

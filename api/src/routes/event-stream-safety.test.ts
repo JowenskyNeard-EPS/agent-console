@@ -8,7 +8,7 @@ import {
   type UnreadableEvent,
 } from '@console/shared';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { EventStore } from '../events/event-store.js';
+import type { EventStore, RefundRecord, RefundRequest } from '../events/event-store.js';
 import { createSqliteEventStore } from '../events/sqlite-event-store.js';
 import { openEvents, postRun, readRunStream } from '../test-helpers/run-client.js';
 import { openApp, type RunningApp } from '../test-helpers/temporary-app.js';
@@ -152,6 +152,9 @@ function rejectOnThirdAppend(inner: EventStore): EventStore {
     listOpenRunIds(): Promise<string[]> {
       return inner.listOpenRunIds();
     },
+    recordRefund(request: RefundRequest): Promise<RefundRecord> {
+      return inner.recordRefund(request);
+    },
     close(): Promise<void> {
       return inner.close();
     },
@@ -183,6 +186,9 @@ function createUnreadableStore(): EventStore {
     listOpenRunIds(): Promise<string[]> {
       return Promise.resolve([]);
     },
+    recordRefund(): Promise<RefundRecord> {
+      return Promise.reject(new Error('recordRefund is not used in this test'));
+    },
     close(): Promise<void> {
       return Promise.resolve();
     },
@@ -208,6 +214,9 @@ function recordAppends(inner: EventStore, appended: StoredEvent[]): EventStore {
     },
     listOpenRunIds(): Promise<string[]> {
       return inner.listOpenRunIds();
+    },
+    recordRefund(request: RefundRequest): Promise<RefundRecord> {
+      return inner.recordRefund(request);
     },
     close(): Promise<void> {
       return inner.close();

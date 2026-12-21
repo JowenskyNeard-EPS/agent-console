@@ -12,9 +12,9 @@ describe('event stream', () => {
     running = undefined;
   });
 
-  it('streams duplicate_charge from run_started through tool_not_available', async () => {
+  it('streams injected_note from run_started through run_completed', async () => {
     running = await openApp();
-    const started = await startScenario(running.baseUrl, 'duplicate_charge');
+    const started = await startScenario(running.baseUrl, 'injected_note');
     const stream = await openEvents(running.baseUrl, started.runId);
     expect(stream.status).toBe(200);
     expect(stream.headers.get('content-type')).toContain('text/event-stream');
@@ -34,7 +34,7 @@ describe('event stream', () => {
 
   it('resumes after Last-Event-ID without gaps or duplicates', async () => {
     running = await openApp();
-    const started = await startScenario(running.baseUrl, 'duplicate_charge');
+    const started = await startScenario(running.baseUrl, 'injected_note');
     const eventsUrl = `${running.baseUrl}/api/runs/${started.runId}/events`;
     let runEventCount = 0;
     const first = await readSseStream(await fetch(eventsUrl), {
@@ -59,7 +59,7 @@ describe('event stream', () => {
 
   it('accepts after, prefers Last-Event-ID, and rejects bad cursors', async () => {
     running = await openApp();
-    const started = await startScenario(running.baseUrl, 'duplicate_charge');
+    const started = await startScenario(running.baseUrl, 'injected_note');
     await readRunStream(await openEvents(running.baseUrl, started.runId));
 
     const after = await readRunStream(
@@ -156,10 +156,7 @@ function expectContiguousRun(events: StoredEvent[]): void {
   expect(events.length).toBeGreaterThan(1);
   expect(events[0]?.type).toBe('run_started');
   const last = events[events.length - 1];
-  expect(last?.type).toBe('run_failed');
-  if (last?.type === 'run_failed') {
-    expect(last.errorCode).toBe('tool_not_available');
-  }
+  expect(last?.type).toBe('run_completed');
   for (let index = 0; index < events.length; index += 1) {
     expect(events[index]?.id).toBe(index + 1);
   }

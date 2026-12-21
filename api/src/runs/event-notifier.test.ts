@@ -1,6 +1,6 @@
 import type { ReadEventResult, StoredEvent } from '@console/shared';
 import { describe, expect, it, vi } from 'vitest';
-import type { EventStore } from '../events/event-store.js';
+import type { EventStore, RefundRecord } from '../events/event-store.js';
 import { createNotifyingEventStore } from './event-notifier.js';
 
 describe('notifying event store', () => {
@@ -51,6 +51,9 @@ function createIdleStore(): EventStore {
     },
     listOpenRunIds(): Promise<string[]> {
       return Promise.resolve([]);
+    },
+    recordRefund(): Promise<RefundRecord> {
+      return Promise.reject(new Error('recordRefund is not used in this test'));
     },
     close(): Promise<void> {
       return Promise.resolve();

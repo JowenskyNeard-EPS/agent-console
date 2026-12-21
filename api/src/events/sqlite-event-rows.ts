@@ -22,6 +22,12 @@ export type StoredEventRow = {
   payload: string;
 };
 
+export type RefundRow = {
+  refund_id: string;
+  charge_id: string;
+  amount_cents: number;
+};
+
 export type RunCountRow = {
   run_count: number;
 };

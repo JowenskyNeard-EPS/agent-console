@@ -11,6 +11,7 @@ import { registerEventStreamRoute } from './routes/event-stream-route.js';
 import { registerRunRoutes } from './routes/runs-routes.js';
 import { registerWebDist } from './routes/web-dist.js';
 import { createStreamGate, type StreamGate } from './routes/stream-gate.js';
+import { createApprovalDesk, type ApprovalDesk } from './runs/approval-desk.js';
 import { createNotifyingEventStore, type NotifyingEventStore } from './runs/event-notifier.js';
 import { createRunRegistry, type RunRegistry } from './runs/run-registry.js';
 
@@ -19,6 +20,8 @@ const DEFAULT_MAX_OPEN_STREAMS = 20;
 const DEFAULT_FLUSH_INTERVAL_MS = 50;
 const DEFAULT_HEARTBEAT_INTERVAL_MS = 15000;
 const DEFAULT_MAX_STREAM_SECONDS = 300;
+// A pending approval holds an active-run slot, so an abandoned one must not hold it forever.
+const DEFAULT_APPROVAL_TIMEOUT_MS = 10 * 60 * 1000;
 export const DEFAULT_MAX_STORED_RUNS = 2000;
 // Fastify's default of 100 rejects the id before the schema and writes the raw URL.
 export const ROUTE_PARAM_LIMIT = 256;
@@ -33,6 +36,7 @@ export type BuildAppOptions = {
   heartbeatIntervalMs?: number;
   maxStreamSeconds?: number;
   maxStoredRuns?: number;
+  approvalTimeoutMs?: number;
   webDistPath?: string;
 };
 
@@ -43,11 +47,13 @@ type AppSettings = {
   heartbeatIntervalMs: number;
   maxStreamSeconds: number;
   maxStoredRuns: number;
+  approvalTimeoutMs: number;
 };
 
 type ApiRouteDeps = {
   notifyingStore: NotifyingEventStore;
   registry: RunRegistry;
+  approvalDesk: ApprovalDesk;
   streamGate: StreamGate;
   settings: AppSettings;
   reportError: (error: unknown) => void;
@@ -72,15 +78,24 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   };
   // Clients receive a fixed code. The original error is logged, not returned.
   registerErrorHandlers(app, reportError);
+  const approvalDesk = createApprovalDesk({ approvalTimeoutMs: settings.approvalTimeoutMs });
   const registry = createRunRegistry({
     eventStore: notifyingStore,
     modelProvider: options.modelProvider,
+    approvalDesk,
     reportError,
     maxActiveRuns: settings.maxActiveRuns,
   });
   const streamGate = createStreamGate(settings.maxOpenStreams);
   registerShutdown(app, registry, streamGate, notifyingStore);
-  registerApiRoutes(app, { notifyingStore, registry, streamGate, settings, reportError });
+  registerApiRoutes(app, {
+    notifyingStore,
+    registry,
+    approvalDesk,
+    streamGate,
+    settings,
+    reportError,
+  });
   if (options.webDistPath !== undefined) {
     registerWebDist(app, options.webDistPath);
   }
@@ -95,6 +110,7 @@ function readSettings(options: BuildAppOptions): AppSettings {
     heartbeatIntervalMs: options.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS,
     maxStreamSeconds: options.maxStreamSeconds ?? DEFAULT_MAX_STREAM_SECONDS,
     maxStoredRuns: options.maxStoredRuns ?? DEFAULT_MAX_STORED_RUNS,
+    approvalTimeoutMs: options.approvalTimeoutMs ?? DEFAULT_APPROVAL_TIMEOUT_MS,
   };
 }
 
@@ -122,6 +138,7 @@ function registerApiRoutes(app: FastifyInstance, deps: ApiRouteDeps): void {
       registerRunRoutes(routes, {
         eventStore: deps.notifyingStore,
         registry: deps.registry,
+        approvalDesk: deps.approvalDesk,
         maxStoredRuns: deps.settings.maxStoredRuns,
       });
       registerEventStreamRoute(routes, {

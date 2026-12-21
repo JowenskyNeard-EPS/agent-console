@@ -1,18 +1,23 @@
 import {
+  ApprovalDecisionRequestSchema,
+  ApprovalDecisionResponseSchema,
   StartRunRequestSchema,
   StartRunResponseSchema,
   StopRunResponseSchema,
   hasScenario,
+  type ApprovalDecisionRequest,
   type StartRunRequest,
 } from '@console/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { EventStore } from '../events/event-store.js';
+import type { ApprovalDesk } from '../runs/approval-desk.js';
 import type { RunRegistry } from '../runs/run-registry.js';
 import { readRunId, sendApiError } from './api-response.js';
 
 export type RunRouteOptions = {
   eventStore: EventStore;
   registry: RunRegistry;
+  approvalDesk: ApprovalDesk;
   maxStoredRuns: number;
 };
 
@@ -22,6 +27,9 @@ export function registerRunRoutes(routes: FastifyInstance, options: RunRouteOpti
   });
   routes.post('/runs/:runId/stop', async (request, reply) => {
     await handleStopRun(request, reply, options);
+  });
+  routes.post('/runs/:runId/approval', async (request, reply) => {
+    await handleApprovalDecision(request, reply, options);
   });
 }
 
@@ -106,4 +114,44 @@ async function handleStopRun(
   }
   const body = StopRunResponseSchema.parse({ runId });
   await reply.code(202).send(body);
+}
+
+async function handleApprovalDecision(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  options: RunRouteOptions,
+): Promise<void> {
+  const runId = readRunId(request.params);
+  const decisionRequest = readDecisionRequest(request.body);
+  if (runId === undefined || decisionRequest === undefined) {
+    sendApiError(reply, 400, 'invalid_request');
+    return;
+  }
+  const exists = await options.eventStore.runExists(runId);
+  if (!exists) {
+    sendApiError(reply, 404, 'run_not_found');
+    return;
+  }
+  const result = options.approvalDesk.decide(runId, decisionRequest);
+  if (!result.ok && result.error === 'amount_not_allowed') {
+    sendApiError(reply, 422, 'amount_not_allowed');
+    return;
+  }
+  if (!result.ok) {
+    sendApiError(reply, 409, 'approval_not_pending');
+    return;
+  }
+  const body = ApprovalDecisionResponseSchema.parse({
+    runId,
+    approvalId: decisionRequest.approvalId,
+  });
+  await reply.code(202).send(body);
+}
+
+function readDecisionRequest(body: unknown): ApprovalDecisionRequest | undefined {
+  const parsed = ApprovalDecisionRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return undefined;
+  }
+  return parsed.data;
 }
