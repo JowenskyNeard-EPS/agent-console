@@ -133,17 +133,20 @@ function ConsoleNavigation({ screen }: { screen: ConsoleScreen }): ReactElement 
   if (!screen.isNarrow) {
     return null;
   }
+  // A landmark around the tabs, so all page content sits inside one (axe "region" at 360px).
   return (
-    <MobileTabs
-      tab={screen.mobileTab}
-      showBadge={screen.session.view.state === 'awaiting_approval' && screen.mobileTab !== 'run'}
-      badgeRef={screen.badgeRef}
-      onTab={screen.setMobileTab}
-      onBadge={() => {
-        screen.armApprovalFocus();
-        screen.setMobileTab('run');
-      }}
-    />
+    <nav aria-label="Sections">
+      <MobileTabs
+        tab={screen.mobileTab}
+        showBadge={screen.session.view.state === 'awaiting_approval' && screen.mobileTab !== 'run'}
+        badgeRef={screen.badgeRef}
+        onTab={screen.setMobileTab}
+        onBadge={() => {
+          screen.armApprovalFocus();
+          screen.setMobileTab('run');
+        }}
+      />
+    </nav>
   );
 }
 

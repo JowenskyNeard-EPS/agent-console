@@ -67,7 +67,7 @@ Below 1024px: one column with three tabs: Run, Trace, Developer. Minimum support
 
 On mobile, while the state is awaiting_approval and the user is on another tab, the Run tab shows a "Needs your decision" badge. The badge is a button that switches to the approval card.
 
-Landmarks: header (banner), main (headings "Case" and "Run" as h2), aside (complementary, "Inspector" with tabs Trace and Developer). One h1: "Agent Console".
+Landmarks: header (banner), main (headings "Case" and "Run" as h2), aside (complementary, "Inspector" with tabs Trace and Developer). Below 1024px the Run, Trace and Developer tabs sit in a nav landmark labelled "Sections". One h1: "Agent Console".
 
 On desktop the Developer tab is selected by default; the Trace tab is one click away. On mobile the tabs are Run, Trace, Developer, in that order. The sketch above shows the Trace tab as an example.
 
