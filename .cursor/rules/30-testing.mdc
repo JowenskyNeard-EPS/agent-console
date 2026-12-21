@@ -8,6 +8,7 @@ alwaysApply: false
 - Playwright for e2e, ports 8788 (api) and 4174 (web preview, `--strictPort`).
 - Tests are deterministic. No real network or model API. Prefer fake timers; short real delays (under 500 ms) are allowed in stream tests.
 - Every safety rule in 10-architecture.mdc needs a test that fails when the rule is broken. Prove it once by breaking the rule temporarily, then revert.
+- A PR that adds or changes a safety rule includes a break-and-revert proof for each such rule in its report: file, change made, tests that failed, and a matching diff hash after the revert.
 - Tests assert behaviour and outputs, not implementation details.
 - Add a stable accessible name or role for anything e2e needs; do not select by CSS class.
 - Name test variables in full words, as 20-code-style.mdc requires.

@@ -11,3 +11,4 @@ alwaysApply: false
 - Colors, spacing and type come from vendored tokens only; no hard-coded values.
 - If docs/ux.md exists, it is the source of truth for layout, copy and states. Do not invent UI that contradicts it.
 - Run the axe e2e check after UI changes.
+- Approval card: a 409 approval_not_pending disables the decision buttons and says the approval is no longer open; the event stream then updates the card. Decision buttons also stay disabled after a decision. The client sends only the decision and the edited amount, never a policy limit.
