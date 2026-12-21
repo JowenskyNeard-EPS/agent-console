@@ -35,7 +35,7 @@ Run from the repo root. Node.js 24 (`.nvmrc`).
 - Never send exception text or unreadable-event reasons to a client.
 - No secrets in the repo; `.env` files are gitignored (only `.env.example` is tracked).
 - Explicit variable names and simple code; see `.cursor/rules/20-code-style.mdc`.
-- One task per branch; main is protected; the maintainer runs git, installs and commits.
+- One task per branch; main is protected. Only the maintainer merges and installs dependencies. Cursor never runs git. A background agent (Claude Duet) may create a branch, push it and open a PR; it never pushes to main, and it says so in the PR if it force-pushes its own branch. Every PR gets a QA review before merge.
 - Run e2e in chromium, firefox and webkit before merging UI changes.
 
 ## Status
