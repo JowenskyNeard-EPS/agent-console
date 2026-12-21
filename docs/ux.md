@@ -130,7 +130,7 @@ Heading (h3, focus target): "Approve refund?" Content in a definition list:
 Buttons, left to right:
 
 1. "Approve $X": the amount is in the label. One press.
-2. "Edit amount": reveals an amount field, the helper "Maximum allowed: $Y", "Approve edited amount" and "Cancel". The field is a text field with a decimal keypad, not a native number input, so scrolling or arrow keys never change the amount. It takes only dollars and cents (digits, one point, at most two decimals, at most $9,999,999.99); other keystrokes are ignored.
+2. "Edit amount": reveals an amount field, the helper "Maximum allowed: $Y", "Approve edited amount" and "Cancel". The field is a text field with a decimal keypad, not a native number input, so scrolling or arrow keys never change the amount. It takes only dollars and cents (digits, one point, at most two decimals, at most $9,999,999.99); other keystrokes are ignored. A leading or trailing point counts: ".5" is $0.50 and "30." is $30.00; an empty field or a lone "." shows the dollars-and-cents error. Pasting or dropping text into the field is blocked; the amount is typed.
 3. "Reject": reveals an optional reason field (200 characters), "Confirm reject" and "Cancel".
 
 Rules:
@@ -139,11 +139,11 @@ Rules:
 - Inline errors (focus moves to the error):
   - Server refuses the amount (422): "Not allowed: the amount must be between $0.01 and $Y."
   - Edited text is not dollars and cents: "Not allowed: enter an amount in dollars and cents, like 30.00."
-  - Approval no longer open (409): "Not allowed: this approval is no longer open."
-  - Run not found (404): "Not allowed: this run was not found."
+  - Approval no longer open (409): "Not allowed: this approval is no longer open." The decision buttons stay disabled after it.
+  - Run not found (404): "This run was not found."
   - Network or other failure: "The decision could not be sent. Try again."
 - Field labels: "Refund amount in dollars" (prefilled with the proposed amount) and "Reason (optional)" with the helper "Up to 200 characters." An empty reason is sent as none.
-- Edit amount and Reject are toggle buttons with aria-expanded. Opening one moves focus to its field. Cancel and Escape close it and return focus to its button.
+- Edit amount and Reject are toggle buttons with aria-expanded. Opening one moves focus to its field; pressing it again closes it. Cancel and Escape close it and return focus to its button.
 - Buttons disable while a decision is submitting, and stay disabled after the server accepts it until `approval_decided` arrives. A second press does nothing.
 - After a decision the card collapses to a summary row (focus moves to it, even though the state returns to thinking). The row stays for the rest of the run:
   - "You approved a $X refund."

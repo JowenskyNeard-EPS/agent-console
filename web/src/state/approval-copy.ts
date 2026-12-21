@@ -49,19 +49,20 @@ function isDigitsOnly(text: string): boolean {
 }
 
 // Dollars are typed as text and turned into whole cents without floating point math.
+// It takes every finished draft the field allows: "30.", ".5" and "30.50" all count, so the field
+// never lets someone type an amount that is then refused. Only "" and "." have no amount.
 export function parseDollarsToCents(text: string): number | null {
   const trimmed = text.trim();
-  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) {
+  if (!isAmountDraft(trimmed)) {
     return null;
   }
-  const [dollarText = '0', centText = ''] = trimmed.split('.');
-  const dollars = Number(dollarText);
+  const [dollarText = '', centText = ''] = trimmed.split('.');
+  if (dollarText.length === 0 && centText.length === 0) {
+    return null;
+  }
+  const dollars = Number(dollarText.padStart(1, '0'));
   const cents = Number(centText.padEnd(2, '0'));
-  const totalCents = dollars * 100 + cents;
-  if (!Number.isSafeInteger(totalCents)) {
-    return null;
-  }
-  return totalCents;
+  return dollars * 100 + cents;
 }
 
 export function formatCentsForInput(amountCents: number): string {
@@ -80,7 +81,7 @@ export function decisionErrorText(
     case 'not_pending':
       return 'Not allowed: this approval is no longer open.';
     case 'not_found':
-      return 'Not allowed: this run was not found.';
+      return 'This run was not found.';
     case 'failed':
       return 'The decision could not be sent. Try again.';
     default: {

@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type SyntheticEvent,
   type ReactElement,
   type RefObject,
 } from 'react';
@@ -49,7 +50,8 @@ type ApprovalCardProps = {
 type CardStep = 'choosing' | 'editing' | 'rejecting';
 
 // "sent" keeps the buttons disabled until the approval_decided event replaces the card.
-type Submission = 'idle' | 'submitting' | 'sent';
+// "closed" keeps them disabled after the server says the approval is no longer open.
+type Submission = 'idle' | 'submitting' | 'sent' | 'closed';
 
 type ApprovalForm = {
   step: CardStep;
@@ -59,7 +61,7 @@ type ApprovalForm = {
   reasonText: string;
   changeAmountText: (text: string) => void;
   setReasonText: (text: string) => void;
-  openStep: (step: 'editing' | 'rejecting') => void;
+  toggleStep: (step: 'editing' | 'rejecting') => void;
   closeStep: () => void;
   approveProposed: () => void;
   approveEdited: () => void;
@@ -155,7 +157,7 @@ function DecisionButtons({
         controls={EDIT_PANEL_ID}
         disabled={isBusy}
         buttonRef={refs.editButtonRef}
-        onClick={() => form.openStep('editing')}
+        onClick={() => form.toggleStep('editing')}
       />
       <ToggleButton
         label={REJECT_LABEL}
@@ -163,7 +165,7 @@ function DecisionButtons({
         controls={REJECT_PANEL_ID}
         disabled={isBusy}
         buttonRef={refs.rejectButtonRef}
-        onClick={() => form.openStep('rejecting')}
+        onClick={() => form.toggleStep('rejecting')}
       />
     </div>
   );
@@ -227,6 +229,8 @@ function EditPanel({
           aria-describedby={describedBy(MAXIMUM_HELP_ID, form.errorText)}
           aria-invalid={form.errorText !== null}
           onChange={(changeEvent) => form.changeAmountText(changeEvent.target.value)}
+          onPaste={blockInsert}
+          onDrop={blockInsert}
         />
       </label>
       <p id={MAXIMUM_HELP_ID} className="muted">
@@ -318,6 +322,11 @@ function DecisionError({
   );
 }
 
+// The amount is typed, never pasted or dropped, so it can't arrive in an unexpected shape.
+function blockInsert(insertEvent: SyntheticEvent<HTMLInputElement>): void {
+  insertEvent.preventDefault();
+}
+
 function describedBy(helpId: string, errorText: string | null): string {
   if (errorText === null) {
     return helpId;
@@ -356,6 +365,10 @@ function useApprovalForm(approval: ApprovalRequestEvent, onDecide: DecideApprova
     requestFocus(target);
   }
 
+  function closeStep(): void {
+    moveToStep('choosing', step === 'editing' ? 'edit' : 'reject');
+  }
+
   return {
     step,
     submission: decision.submission,
@@ -368,8 +381,14 @@ function useApprovalForm(approval: ApprovalRequestEvent, onDecide: DecideApprova
       }
     },
     setReasonText,
-    openStep: (nextStep) => moveToStep(nextStep, nextStep === 'editing' ? 'amount' : 'reason'),
-    closeStep: () => moveToStep('choosing', step === 'editing' ? 'edit' : 'reject'),
+    toggleStep: (pressedStep) => {
+      if (step === pressedStep) {
+        closeStep();
+        return;
+      }
+      moveToStep(pressedStep, pressedStep === 'editing' ? 'amount' : 'reason');
+    },
+    closeStep,
     approveProposed: () =>
       decision.submit({ approvalId: approval.approvalId, decision: 'approved' }),
     approveEdited: () => decision.submitEditedAmount(amountText),
@@ -414,9 +433,13 @@ function useDecisionSubmit(
       setSubmission('sent');
       return;
     }
+    showError(decisionErrorText(result.reason, approval.maxAllowedAmountCents));
+    if (result.reason === 'not_pending') {
+      setSubmission('closed');
+      return;
+    }
     isSubmittingRef.current = false;
     setSubmission('idle');
-    showError(decisionErrorText(result.reason, approval.maxAllowedAmountCents));
   }
 
   return {

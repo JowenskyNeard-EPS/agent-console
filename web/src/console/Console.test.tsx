@@ -258,6 +258,69 @@ describe('Approval card', () => {
     expect(field).toHaveAttribute('maxLength', '10');
   });
 
+  it('blocks pasting or dropping into the amount field', async () => {
+    const harness = createHarness();
+    render(<Console client={harness.client} />);
+    await reachApproval(harness, overLimitRequest());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit amount' }));
+    const field = screen.getByLabelText('Refund amount in dollars');
+    expect(fireEvent.paste(field)).toBe(false);
+    expect(fireEvent.drop(field)).toBe(false);
+    expect(field).toHaveValue('48.00');
+  });
+
+  it('sends a leading or trailing point as a whole amount', async () => {
+    const harness = createHarness();
+    render(<Console client={harness.client} />);
+    await reachApproval(harness, overLimitRequest());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit amount' }));
+    fireEvent.change(screen.getByLabelText('Refund amount in dollars'), {
+      target: { value: '.5' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve edited amount' }));
+
+    expect(harness.decisions).toEqual([
+      { approvalId: 'approval_1', decision: 'approved', amountCents: 50 },
+    ]);
+  });
+
+  it('closes Edit amount and Reject on a second press', async () => {
+    const harness = createHarness();
+    render(<Console client={harness.client} />);
+    await reachApproval(harness, approvalRequest());
+
+    const editButton = screen.getByRole('button', { name: 'Edit amount' });
+    fireEvent.click(editButton);
+    fireEvent.click(editButton);
+    expect(editButton).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText('Refund amount in dollars')).not.toBeInTheDocument();
+    expect(editButton).toHaveFocus();
+
+    const rejectButton = screen.getByRole('button', { name: 'Reject' });
+    fireEvent.click(rejectButton);
+    fireEvent.click(rejectButton);
+    expect(rejectButton).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText('Reason (optional)')).not.toBeInTheDocument();
+    expect(rejectButton).toHaveFocus();
+  });
+
+  it('keeps the buttons disabled once the approval is no longer open', async () => {
+    const harness = createHarness();
+    render(<Console client={harness.client} />);
+    await reachApproval(harness, approvalRequest());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Approve $48.00' }));
+    await settleDecision(harness, { ok: false, reason: 'not_pending' });
+
+    expect(screen.getByText('Not allowed: this approval is no longer open.')).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Approve $48.00' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Edit amount' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled();
+  });
+
   it('does not send an empty edited amount', async () => {
     const harness = createHarness();
     render(<Console client={harness.client} />);

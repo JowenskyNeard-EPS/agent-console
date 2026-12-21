@@ -17,8 +17,19 @@ describe('parseDollarsToCents', () => {
     expect(parseDollarsToCents('19.99')).toBe(1999);
   });
 
+  it('accepts every finished draft the field allows', () => {
+    expect(parseDollarsToCents('.5')).toBe(50);
+    expect(parseDollarsToCents('30.')).toBe(3000);
+    expect(parseDollarsToCents('9999999.99')).toBe(999999999);
+    for (const text of ['30.5', '30.', '.5', '.05', '7']) {
+      expect(isAmountDraft(text)).toBe(true);
+      expect(parseDollarsToCents(text)).not.toBeNull();
+    }
+  });
+
   it('rejects text that is not a dollar amount', () => {
     expect(parseDollarsToCents('')).toBeNull();
+    expect(parseDollarsToCents('.')).toBeNull();
     expect(parseDollarsToCents('12.345')).toBeNull();
     expect(parseDollarsToCents('-5')).toBeNull();
     expect(parseDollarsToCents('1e3')).toBeNull();
@@ -52,7 +63,7 @@ describe('isAmountDraft', () => {
 });
 
 describe('formatCentsForInput', () => {
-  it('writes cents as a plain dollar amount for the number field', () => {
+  it('writes cents as a plain dollar amount for the amount field', () => {
     expect(formatCentsForInput(4800)).toBe('48.00');
     expect(formatCentsForInput(7)).toBe('0.07');
   });
