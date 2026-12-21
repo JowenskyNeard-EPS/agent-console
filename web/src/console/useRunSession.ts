@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ApprovalDecisionRequest, StoredEvent } from '@console/shared';
-import type { DecideApprovalResult, RunClient } from '../api/run-client.js';
+import type { DecideApprovalResult, RunClient, StartFailure } from '../api/run-client.js';
 import { isActiveRunState, reduceRun, type RunViewState } from '../state/run-state.js';
 import { readScenarioId } from './event-list.js';
 import { readRunParam, replaceRunSearch } from './run-url.js';
@@ -10,7 +10,9 @@ const DEFAULT_SCENARIO = 'duplicate_charge';
 
 export type SessionNotice =
   | 'not_found'
-  | 'rate_limited'
+  | 'demo_busy'
+  | { kind: 'rate_limited'; retryAfterSeconds: number }
+  | 'visitor_busy'
   | 'live_busy'
   | 'busy'
   | 'start_failed'
@@ -189,7 +191,7 @@ async function startSelectedRun(
   if (!result.ok) {
     state.isStartingRef.current = false;
     state.setIsStarting(false);
-    state.setNotice(startFailureNotice(result.reason));
+    state.setNotice(startFailureNotice(result));
     return;
   }
   state.setEvents(() => []);
@@ -247,12 +249,15 @@ function selectedScenario(
   return scenarioId;
 }
 
-function startFailureNotice(reason: 'busy' | 'live_busy' | 'failed'): SessionNotice {
-  if (reason === 'busy') {
-    return 'rate_limited';
+function startFailureNotice(failure: StartFailure): SessionNotice {
+  if (failure.reason === 'rate_limited') {
+    return { kind: 'rate_limited', retryAfterSeconds: failure.retryAfterSeconds };
   }
-  if (reason === 'live_busy') {
-    return 'live_busy';
+  if (failure.reason === 'busy') {
+    return 'demo_busy';
+  }
+  if (failure.reason === 'live_busy' || failure.reason === 'visitor_busy') {
+    return failure.reason;
   }
   return 'start_failed';
 }

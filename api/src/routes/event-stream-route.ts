@@ -52,7 +52,11 @@ async function handleEventStream(
     reply.code(204).send();
     return;
   }
-  openEventStream(reply, options, { runId, afterEventId: cursor.afterEventId });
+  openEventStream(reply, options, {
+    runId,
+    afterEventId: cursor.afterEventId,
+    visitor: request.ip,
+  });
 }
 
 async function isCaughtUpPastTerminal(
@@ -71,20 +75,28 @@ async function isCaughtUpPastTerminal(
   return hasTerminalEvent(history);
 }
 
+type StreamTarget = {
+  runId: string;
+  afterEventId: number;
+  // The client address. It is used for the per-visitor cap and never written anywhere.
+  visitor: string;
+};
+
 function openEventStream(
   reply: FastifyReply,
   options: EventStreamRouteOptions,
-  target: { runId: string; afterEventId: number },
+  target: StreamTarget,
 ): void {
   const streamController = new AbortController();
-  const release = options.streamGate.tryOpen({
+  const openStream = {
     abort: () => {
       streamController.abort();
     },
     end: () => {
       endRaw(reply.raw);
     },
-  });
+  };
+  const release = options.streamGate.tryOpen(openStream, target.visitor);
   if (release === undefined) {
     sendApiError(reply, 429, 'stream_limit');
     return;
@@ -107,7 +119,7 @@ function openEventStream(
 function runStream(
   raw: ServerResponse,
   options: EventStreamRouteOptions,
-  target: { runId: string; afterEventId: number },
+  target: StreamTarget,
   signal: AbortSignal,
 ): Promise<void> {
   return streamRunEvents({

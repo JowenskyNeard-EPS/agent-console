@@ -69,6 +69,24 @@ describe('ApiErrorSchema', () => {
   it('rejects an unknown field', () => {
     expect(() => ApiErrorSchema.parse({ error: 'invalid_request', detail: 'x' })).toThrow();
   });
+
+  it('accepts visitor_busy and rate_limited with a whole number of seconds', () => {
+    expect(ApiErrorSchema.parse({ error: 'visitor_busy' })).toEqual({ error: 'visitor_busy' });
+    expect(ApiErrorSchema.parse({ error: 'rate_limited', retryAfterSeconds: 12 })).toEqual({
+      error: 'rate_limited',
+      retryAfterSeconds: 12,
+    });
+  });
+
+  it('allows retryAfterSeconds only on rate_limited, and requires it there', () => {
+    expect(() => ApiErrorSchema.parse({ error: 'rate_limited' })).toThrow();
+    expect(() => ApiErrorSchema.parse({ error: 'rate_limited', retryAfterSeconds: 0 })).toThrow();
+    expect(() => ApiErrorSchema.parse({ error: 'rate_limited', retryAfterSeconds: 1.5 })).toThrow();
+    expect(() => ApiErrorSchema.parse({ error: 'demo_busy', retryAfterSeconds: 5 })).toThrow();
+    expect(() =>
+      ApiErrorSchema.parse({ error: 'rate_limited', retryAfterSeconds: 5, detail: 'x' }),
+    ).toThrow();
+  });
 });
 
 describe('ApprovalDecisionRequestSchema', () => {

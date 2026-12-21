@@ -10,8 +10,11 @@ import { isAbortError, readEventBody, type OpenOutcome } from './read-event-stre
 
 const MAX_RECONNECTS = 5;
 
-export type StartRunResult =
-  { ok: true; runId: string } | { ok: false; reason: 'busy' | 'live_busy' | 'failed' };
+export type StartFailure =
+  | { ok: false; reason: 'busy' | 'live_busy' | 'visitor_busy' | 'failed' }
+  | { ok: false; reason: 'rate_limited'; retryAfterSeconds: number };
+
+export type StartRunResult = { ok: true; runId: string } | StartFailure;
 
 export type StopRunResult =
   { ok: true; runId: string } | { ok: false; reason: 'not_found' | 'not_active' | 'failed' };
@@ -185,7 +188,7 @@ function mapStatus(response: Response): OpenOutcome | null {
 
 async function readStartResponse(response: Response): Promise<StartRunResult> {
   if (response.status === 429) {
-    return { ok: false, reason: await readBusyReason(response) };
+    return readBusyReason(response);
   }
   if (response.status !== 201) {
     return { ok: false, reason: 'failed' };
@@ -198,13 +201,21 @@ async function readStartResponse(response: Response): Promise<StartRunResult> {
   return { ok: true, runId: parsed.data.runId };
 }
 
-async function readBusyReason(response: Response): Promise<'busy' | 'live_busy'> {
+// No automatic retry: the wait comes from the server and is only shown to the person.
+async function readBusyReason(response: Response): Promise<StartFailure> {
   const payload = await readJsonOrNull(response);
   const parsed = ApiErrorSchema.safeParse(payload);
-  if (parsed.success && parsed.data.error === 'live_busy') {
-    return 'live_busy';
+  if (!parsed.success) {
+    return { ok: false, reason: 'busy' };
   }
-  return 'busy';
+  const apiError = parsed.data;
+  if (apiError.error === 'rate_limited') {
+    return { ok: false, reason: 'rate_limited', retryAfterSeconds: apiError.retryAfterSeconds };
+  }
+  if (apiError.error === 'live_busy' || apiError.error === 'visitor_busy') {
+    return { ok: false, reason: apiError.error };
+  }
+  return { ok: false, reason: 'busy' };
 }
 
 async function readJsonOrNull(response: Response): Promise<unknown> {

@@ -10,15 +10,19 @@ import {
 } from '@console/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { EventStore } from '../events/event-store.js';
+import { acquireStartSlot, type StartLimits, type StartSlot } from '../limits/start-limits.js';
 import type { ApprovalDesk } from '../runs/approval-desk.js';
-import type { RunRegistry } from '../runs/run-registry.js';
-import { readRunId, sendApiError } from './api-response.js';
+import type { RunRegistry, StartRunResult } from '../runs/run-registry.js';
+import type { StoredRunWatch } from '../runs/stored-run-watch.js';
+import { readRunId, sendApiError, sendRateLimited } from './api-response.js';
 
 export type RunRouteOptions = {
   eventStore: EventStore;
   registry: RunRegistry;
   approvalDesk: ApprovalDesk;
   maxStoredRuns: number;
+  startLimits: StartLimits;
+  storedRunWatch: StoredRunWatch;
 };
 
 export function registerRunRoutes(routes: FastifyInstance, options: RunRouteOptions): void {
@@ -55,8 +59,59 @@ async function handleStartRun(
     sendApiError(reply, 429, 'demo_busy');
     return;
   }
-  const retryOf = startRequest.retryOf ?? null;
-  const result = await options.registry.startRun(startRequest.scenarioId, retryOf);
+  // Global busy first, then the visitor's limits. No await between these checks and startRun.
+  const busyReason = options.registry.busyReason();
+  if (busyReason !== null) {
+    sendApiError(reply, 429, busyReason);
+    return;
+  }
+  const slot = acquireVisitorSlot(request, reply, options);
+  if (slot === undefined) {
+    return;
+  }
+  await startAndReply(reply, options, { request: startRequest, slot });
+}
+
+// request.ip is the client address. It is only used as an in-memory key.
+function acquireVisitorSlot(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  options: RunRouteOptions,
+): StartSlot | undefined {
+  const result = acquireStartSlot(options.startLimits, request.ip);
+  if (result.ok) {
+    return result.slot;
+  }
+  if (result.error === 'rate_limited') {
+    sendRateLimited(reply, result.retryAfterSeconds);
+    return undefined;
+  }
+  sendApiError(reply, 429, 'visitor_busy');
+  return undefined;
+}
+
+async function startAndReply(
+  reply: FastifyReply,
+  options: RunRouteOptions,
+  start: { request: StartRunRequest; slot: StartSlot },
+): Promise<void> {
+  const retryOf = start.request.retryOf ?? null;
+  let result: StartRunResult;
+  try {
+    result = await options.registry.startRun(start.request.scenarioId, retryOf);
+  } catch (error: unknown) {
+    start.slot.cancel();
+    throw error;
+  }
+  if (result.ok) {
+    start.slot.confirm(result.runId);
+  } else {
+    start.slot.cancel();
+  }
+  await sendStartResult(reply, result);
+}
+
+async function sendStartResult(reply: FastifyReply, result: StartRunResult): Promise<void> {
   if (!result.ok && result.error === 'demo_busy') {
     sendApiError(reply, 429, 'demo_busy');
     return;
@@ -83,6 +138,7 @@ function readStartRequest(body: unknown): StartRunRequest | undefined {
 
 async function isStoredRunCapFull(options: RunRouteOptions): Promise<boolean> {
   const storedRunCount = await options.eventStore.countRuns();
+  options.storedRunWatch.observe(storedRunCount);
   return storedRunCount >= options.maxStoredRuns;
 }
 

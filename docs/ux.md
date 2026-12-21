@@ -10,6 +10,8 @@ Change: the approval card's field labels, error messages, and focus after a deci
 
 Change: trace rows get plain-word summaries, time since the run started, step grouping and a "Needs attention" marker (section 7); the guard notice says "in a tool result" (section 5).
 
+Change: demo limits add start notices for rate_limited, with the server's wait in seconds, and visitor_busy (section 9).
+
 ## Contents
 
 1. Principles
@@ -198,19 +200,23 @@ Developer view:
 
 ## 9. Copy
 
-| Where              | Text                                                                   |
-| ------------------ | ---------------------------------------------------------------------- |
-| Demo banner        | "Demo mode: scripted agent. No AI service is called. No real refunds." |
-| Live closed        | "Live model: closed."                                                  |
-| Rate limited       | "Too many runs. Try again in N seconds."                               |
-| Stream cap reached | "The demo is busy. Try again shortly."                                 |
-| Live run busy      | "A live run is already in progress. Try again when it finishes."       |
-| Stream dropped     | "Connection lost. Reconnecting..." then resumes from the last event.   |
-| Empty trace        | "No events yet. Start a run."                                          |
-| Scenario hint      | "Each scenario is a scripted case."                                    |
-| Scenario locked    | "Scenario locked while a run is active"                                |
-| Unknown run        | "Run not found"                                                        |
-| Unknown run button | "Choose a scenario"                                                    |
+| Where              | Text                                                                                   |
+| ------------------ | -------------------------------------------------------------------------------------- |
+| Demo banner        | "Demo mode: scripted agent. No AI service is called. No real refunds."                 |
+| Live closed        | "Live model: closed."                                                                  |
+| Rate limited       | "Too many runs. Try again in N seconds." (N from the response; "1 second" when N is 1) |
+| Visitor busy       | "You already have a run in progress. Stop it or wait for it to finish."                |
+| Demo busy          | "Too many runs. Try again shortly."                                                    |
+| Stream cap reached | "The demo is busy. Try again shortly."                                                 |
+| Live run busy      | "A live run is already in progress. Try again when it finishes."                       |
+| Stream dropped     | "Connection lost. Reconnecting..." then resumes from the last event.                   |
+| Empty trace        | "No events yet. Start a run."                                                          |
+| Scenario hint      | "Each scenario is a scripted case."                                                    |
+| Scenario locked    | "Scenario locked while a run is active"                                                |
+| Unknown run        | "Run not found"                                                                        |
+| Unknown run button | "Choose a scenario"                                                                    |
+
+Start notices (rate limited, visitor busy, demo busy, live run busy) show under the Run button in the Case card, in the same place, with no automatic retry and no new live region.
 
 Scenario titles and descriptions: section 3.
 

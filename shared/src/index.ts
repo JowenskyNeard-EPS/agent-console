@@ -43,6 +43,7 @@ export {
   StartRunResponseSchema,
   StopRunResponseSchema,
   type ApiError,
+  type FixedApiError,
   type ApprovalDecisionRequest,
   type ApprovalDecisionResponse,
   type StartRunRequest,

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { buildApp, DEFAULT_MAX_STORED_RUNS } from './app.js';
 import { createSqliteEventStore } from './events/sqlite-event-store.js';
+import { readLimitsConfig } from './limits-config.js';
 import { createModelSetup } from './model-setup.js';
 import { readProviderConfig } from './provider-config.js';
 import { closeOpenRunsAfterRestart } from './runs/restart-sweep.js';
@@ -32,6 +33,7 @@ type IntegerRange = {
 export async function startServer(env: NodeJS.ProcessEnv = process.env): Promise<FastifyInstance> {
   // Read first: a live setup with a missing value stops startup before anything opens.
   const providerConfig = readProviderConfig(env);
+  const limitsConfig = readLimitsConfig(env);
   const settings = readServerSettings(env);
   await mkdir(dirname(settings.databasePath), { recursive: true });
   const eventStore = createSqliteEventStore({ databasePath: settings.databasePath });
@@ -48,6 +50,7 @@ export async function startServer(env: NodeJS.ProcessEnv = process.env): Promise
     spendLimits: modelSetup.spendLimits,
     webDistPath: settings.webDistPath,
     maxStoredRuns: settings.maxStoredRuns,
+    ...limitsConfig,
   });
   app.addHook('onClose', () => modelSetup.close());
   try {

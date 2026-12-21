@@ -83,6 +83,65 @@ describe('Console', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows the wait from a rate_limited answer next to Run, with no retry', async () => {
+    const startRunMock = vi.fn<RunClient['startRun']>(() =>
+      Promise.resolve({ ok: false, reason: 'rate_limited', retryAfterSeconds: 37 }),
+    );
+    const client: RunClient = {
+      startRun: startRunMock,
+      stopRun: () => Promise.resolve({ ok: false, reason: 'failed' }),
+      decideApproval: () => Promise.resolve({ ok: false, reason: 'failed' }),
+      streamRun: () => Promise.resolve({ status: 'finished' }),
+    };
+    render(<Console client={client} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    const notice = await screen.findByText('Too many runs. Try again in 37 seconds.');
+    expect(screen.getByRole('main')).toContainElement(notice);
+    expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled();
+    expect(startRunMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('says one second, not one seconds, for a one-second wait', async () => {
+    const client: RunClient = {
+      startRun: () => Promise.resolve({ ok: false, reason: 'rate_limited', retryAfterSeconds: 1 }),
+      stopRun: () => Promise.resolve({ ok: false, reason: 'failed' }),
+      decideApproval: () => Promise.resolve({ ok: false, reason: 'failed' }),
+      streamRun: () => Promise.resolve({ status: 'finished' }),
+    };
+    render(<Console client={client} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    expect(await screen.findByText('Too many runs. Try again in 1 second.')).toBeInTheDocument();
+  });
+
+  it('says the visitor already has a run when the server answers visitor_busy', async () => {
+    const client: RunClient = {
+      startRun: () => Promise.resolve({ ok: false, reason: 'visitor_busy' }),
+      stopRun: () => Promise.resolve({ ok: false, reason: 'failed' }),
+      decideApproval: () => Promise.resolve({ ok: false, reason: 'failed' }),
+      streamRun: () => Promise.resolve({ status: 'finished' }),
+    };
+    render(<Console client={client} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    expect(
+      await screen.findByText(
+        'You already have a run in progress. Stop it or wait for it to finish.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Run' })).toBeEnabled();
+  });
+
+  it('keeps the existing text for demo_busy', async () => {
+    const client: RunClient = {
+      startRun: () => Promise.resolve({ ok: false, reason: 'busy' }),
+      stopRun: () => Promise.resolve({ ok: false, reason: 'failed' }),
+      decideApproval: () => Promise.resolve({ ok: false, reason: 'failed' }),
+      streamRun: () => Promise.resolve({ status: 'finished' }),
+    };
+    render(<Console client={client} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    expect(await screen.findByText('Too many runs. Try again shortly.')).toBeInTheDocument();
+  });
+
   it('shows Run not found and returns to idle without starting', async () => {
     window.history.replaceState(null, '', '/?run=missing-run');
     expect(window.location.search).toContain('run=missing-run');

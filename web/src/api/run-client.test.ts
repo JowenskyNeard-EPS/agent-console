@@ -33,6 +33,7 @@ describe('run client', () => {
   it('tells live_busy apart from other 429 answers on start', async () => {
     const expectations: [string, string][] = [
       ['live_busy', 'live_busy'],
+      ['visitor_busy', 'visitor_busy'],
       ['demo_busy', 'busy'],
     ];
     for (const [error, reason] of expectations) {
@@ -46,6 +47,35 @@ describe('run client', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() => Promise.resolve(new Response('not json', { status: 429 }))),
+    );
+    await expect(startRun('duplicate_charge', null)).resolves.toEqual({
+      ok: false,
+      reason: 'busy',
+    });
+  });
+
+  it('reads the wait from a rate_limited answer and does not retry', async () => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ error: 'rate_limited', retryAfterSeconds: 42 }), {
+          status: 429,
+          headers: { 'Retry-After': '42' },
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(startRun('duplicate_charge', null)).resolves.toEqual({
+      ok: false,
+      reason: 'rate_limited',
+      retryAfterSeconds: 42,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(new Response(JSON.stringify({ error: 'rate_limited' }), { status: 429 })),
+      ),
     );
     await expect(startRun('duplicate_charge', null)).resolves.toEqual({
       ok: false,

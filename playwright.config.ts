@@ -29,6 +29,12 @@ export default defineConfig({
         HOST: '127.0.0.1',
         DATABASE_PATH: 'test-results/e2e-events.sqlite',
         SCRIPT_STEP_DELAY_MS: '20',
+        // Every e2e test starts runs from 127.0.0.1, so the per-visitor limits are set high.
+        // The global caps (MAX_ACTIVE_RUNS, MAX_OPEN_STREAMS) keep their defaults.
+        RATE_LIMIT_RUNS_PER_MINUTE: '100000',
+        RATE_LIMIT_RUNS_PER_HOUR: '100000',
+        MAX_ACTIVE_RUNS_PER_VISITOR: '1000',
+        MAX_OPEN_STREAMS_PER_VISITOR: '1000',
       },
     },
     {
