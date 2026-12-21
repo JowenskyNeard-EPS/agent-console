@@ -186,14 +186,43 @@ describe('anthropic provider', () => {
     expect(fake.requests[0]?.signal?.aborted).toBe(true);
   });
 
-  it('sets a 60-second request timeout and no retries', async () => {
+  it('sets a 60-second request timeout', async () => {
     const fake = createFakeAnthropicFetch([endTurnReply()]);
     await collectSteps(buildProvider(fake.fetch), firstTurn);
     const request = fake.requests[0];
 
     expect(LIVE_REQUEST_TIMEOUT_MS).toBe(60_000);
     expect(request?.headers.get('x-stainless-timeout')).toBe('60');
-    expect(request?.headers.get('x-stainless-retry-count')).toBe('0');
+  });
+
+  it('counts cache writes and cache reads as input tokens', async () => {
+    const fake = createFakeAnthropicFetch([
+      messageReply({
+        content: [{ type: 'text', text: 'Done.' }],
+        stopReason: 'end_turn',
+        inputTokens: 100,
+        outputTokens: 20,
+        cacheCreationInputTokens: 1000,
+        cacheReadInputTokens: 30000,
+      }),
+    ]);
+    const steps = await collectSteps(buildProvider(fake.fetch), firstTurn);
+
+    expect(steps[0]).toEqual({ kind: 'usage', inputTokens: 31100, outputTokens: 20 });
+  });
+
+  // The SDK retries these by default. Each attempt costs money, so the provider makes one.
+  it.each<[string, FakeReply]>([
+    ['429 rate limit', { kind: 'error', status: 429, body: errorBody('rate_limit_error') }],
+    ['500 server error', { kind: 'error', status: 500, body: errorBody('api_error') }],
+    ['529 overloaded', { kind: 'error', status: 529, body: errorBody('overloaded_error') }],
+    ['network failure', { kind: 'throw', message: 'socket closed' }],
+  ])('sends one request and no retry after a %s', async (_label, failure) => {
+    const fake = createFakeAnthropicFetch([failure, endTurnReply()]);
+    const turn = collectSteps(buildProvider(fake.fetch), firstTurn);
+
+    await expect(turn).rejects.toBeInstanceOf(LiveProviderError);
+    expect(fake.requests).toHaveLength(1);
   });
 
   it('sends the key only in the auth header', async () => {
@@ -221,6 +250,10 @@ function buildProvider(
 
 function endTurnReply(): FakeReply {
   return messageReply({ content: [{ type: 'text', text: 'Done.' }], stopReason: 'end_turn' });
+}
+
+function errorBody(errorType: string): Record<string, unknown> {
+  return { type: 'error', error: { type: errorType, message: 'Fake failure.' } };
 }
 
 async function collectSteps(

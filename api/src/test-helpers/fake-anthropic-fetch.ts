@@ -30,6 +30,8 @@ export function messageReply(input: {
   stopReason: 'end_turn' | 'tool_use' | 'max_tokens';
   inputTokens?: number;
   outputTokens?: number;
+  cacheCreationInputTokens?: number;
+  cacheReadInputTokens?: number;
 }): FakeReply {
   return {
     kind: 'message',
@@ -44,8 +46,8 @@ export function messageReply(input: {
       usage: {
         input_tokens: input.inputTokens ?? 100,
         output_tokens: input.outputTokens ?? 20,
-        cache_creation_input_tokens: null,
-        cache_read_input_tokens: null,
+        cache_creation_input_tokens: input.cacheCreationInputTokens ?? null,
+        cache_read_input_tokens: input.cacheReadInputTokens ?? null,
       },
     },
   };
