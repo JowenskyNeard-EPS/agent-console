@@ -1,11 +1,10 @@
-import { formatCents, type StoredEvent } from '@console/shared';
 import type { ReactElement, RefObject } from 'react';
 import { Notice } from '../components/Notice.js';
 import { APPROVAL_CANCELLED_TEXT } from '../state/run-copy.js';
+import { ApprovalCard, type ApprovalRequestEvent, type DecideApproval } from './ApprovalCard.js';
 import type { RunUiState } from '../state/run-state.js';
 import type { SessionNotice } from './useRunSession.js';
 import {
-  APPROVAL_HEADING,
   BUSY_TEXT,
   RECONNECTING_TEXT,
   STOPPED_TEXT,
@@ -20,7 +19,8 @@ type RunStatusProps = {
   failureText: string | null;
   refundText: string;
   approvalCancelled: boolean;
-  approval: (StoredEvent & { type: 'approval_requested' }) | null;
+  approval: ApprovalRequestEvent | null;
+  decisionText: string | null;
   customerMessage: string;
   chargeLabel: string;
   isReconnecting: boolean;
@@ -28,6 +28,8 @@ type RunStatusProps = {
   outcomeRef: RefObject<HTMLParagraphElement | null>;
   errorRef: RefObject<HTMLDivElement | null>;
   approvalRef: RefObject<HTMLHeadingElement | null>;
+  decisionRef: RefObject<HTMLParagraphElement | null>;
+  onDecide: DecideApproval;
 };
 
 export function RunStatus(status: RunStatusProps): ReactElement {
@@ -40,7 +42,9 @@ export function RunStatus(status: RunStatusProps): ReactElement {
         customerMessage={status.customerMessage}
         chargeLabel={status.chargeLabel}
         approvalRef={status.approvalRef}
+        onDecide={status.onDecide}
       />
+      <DecisionSummary text={status.decisionText} summaryRef={status.decisionRef} />
       <OutcomeLine state={status.state} text={status.outcomeText} lineRef={status.outcomeRef} />
       <StoppedNotice
         state={status.state}
@@ -121,27 +125,44 @@ function ApprovalBlock({
   customerMessage,
   chargeLabel,
   approvalRef,
+  onDecide,
 }: {
   state: RunUiState;
-  approval: (StoredEvent & { type: 'approval_requested' }) | null;
+  approval: ApprovalRequestEvent | null;
   customerMessage: string;
   chargeLabel: string;
   approvalRef: RefObject<HTMLHeadingElement | null>;
+  onDecide: DecideApproval;
 }): ReactElement | null {
   if (state !== 'awaiting_approval' || approval === null) {
     return null;
   }
   return (
-    <div className="stack">
-      <h3 tabIndex={-1} ref={approvalRef}>
-        {APPROVAL_HEADING}
-      </h3>
-      <ApprovalFacts
-        approval={approval}
-        customerMessage={customerMessage}
-        chargeLabel={chargeLabel}
-      />
-    </div>
+    <ApprovalCard
+      key={approval.approvalId}
+      approval={approval}
+      customerMessage={customerMessage}
+      chargeLabel={chargeLabel}
+      headingRef={approvalRef}
+      onDecide={onDecide}
+    />
+  );
+}
+
+function DecisionSummary({
+  text,
+  summaryRef,
+}: {
+  text: string | null;
+  summaryRef: RefObject<HTMLParagraphElement | null>;
+}): ReactElement | null {
+  if (text === null) {
+    return null;
+  }
+  return (
+    <p className="decision-summary" tabIndex={-1} ref={summaryRef}>
+      {text}
+    </p>
   );
 }
 
@@ -161,31 +182,6 @@ function OutcomeLine({
     <p tabIndex={-1} ref={lineRef}>
       {text}
     </p>
-  );
-}
-
-function ApprovalFacts({
-  approval,
-  customerMessage,
-  chargeLabel,
-}: {
-  approval: StoredEvent & { type: 'approval_requested' };
-  customerMessage: string;
-  chargeLabel: string;
-}): ReactElement {
-  return (
-    <dl>
-      <dt>Customer message</dt>
-      <dd>{customerMessage}</dd>
-      <dt>Charge</dt>
-      <dd>{chargeLabel}</dd>
-      <dt>Checked by policy</dt>
-      <dd>{approval.policySummary}</dd>
-      <dt>Proposed by agent</dt>
-      <dd>Refund {formatCents(approval.proposedAmountCents)}</dd>
-      <dt>Agent&apos;s reasoning (not verified)</dt>
-      <dd>{approval.agentReasoning}</dd>
-    </dl>
   );
 }
 

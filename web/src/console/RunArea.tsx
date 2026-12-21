@@ -1,4 +1,3 @@
-import type { StoredEvent } from '@console/shared';
 import { useRef, type ReactElement, type RefObject } from 'react';
 import { Button } from '../components/Button.js';
 import { Disclosure } from '../components/Disclosure.js';
@@ -6,6 +5,7 @@ import type { AgentMessageView } from '../state/run-copy.js';
 import type { RunUiState } from '../state/run-state.js';
 import type { ToolRowView } from '../state/tool-rows.js';
 import { IDLE_HINT, JUMP_TO_LATEST, WORKING_TEXT } from './labels.js';
+import type { ApprovalRequestEvent, DecideApproval } from './ApprovalCard.js';
 import { RunStatus } from './run-status.js';
 import type { SessionNotice } from './useRunSession.js';
 import { usePinnedScroll } from './usePinnedScroll.js';
@@ -19,7 +19,8 @@ type RunAreaProps = {
   failureText: string | null;
   refundText: string;
   approvalCancelled: boolean;
-  approval: (StoredEvent & { type: 'approval_requested' }) | null;
+  approval: ApprovalRequestEvent | null;
+  decisionText: string | null;
   customerMessage: string;
   chargeLabel: string;
   isReconnecting: boolean;
@@ -27,6 +28,8 @@ type RunAreaProps = {
   outcomeRef: RefObject<HTMLParagraphElement | null>;
   errorRef: RefObject<HTMLDivElement | null>;
   approvalRef: RefObject<HTMLHeadingElement | null>;
+  decisionRef: RefObject<HTMLParagraphElement | null>;
+  onDecide: DecideApproval;
 };
 
 export function RunArea(props: RunAreaProps): ReactElement {
@@ -50,6 +53,7 @@ export function RunArea(props: RunAreaProps): ReactElement {
         refundText={props.refundText}
         approvalCancelled={props.approvalCancelled}
         approval={props.approval}
+        decisionText={props.decisionText}
         customerMessage={props.customerMessage}
         chargeLabel={props.chargeLabel}
         isReconnecting={props.isReconnecting}
@@ -57,6 +61,8 @@ export function RunArea(props: RunAreaProps): ReactElement {
         outcomeRef={props.outcomeRef}
         errorRef={props.errorRef}
         approvalRef={props.approvalRef}
+        decisionRef={props.decisionRef}
+        onDecide={props.onDecide}
       />
       {scroll.showJump ? (
         <Button variant="secondary" onClick={scroll.jumpToLatest}>

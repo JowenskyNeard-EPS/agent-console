@@ -8,6 +8,7 @@ type FocusRefs = {
   outcomeRef: RefObject<HTMLElement | null>;
   errorRef: RefObject<HTMLElement | null>;
   approvalRef: RefObject<HTMLElement | null>;
+  decisionRef: RefObject<HTMLElement | null>;
   badgeRef: RefObject<HTMLButtonElement | null>;
 };
 
@@ -25,17 +26,24 @@ export function useFocusOnState(
     if (prior === null || prior === state) {
       return;
     }
-    const target = focusTarget(state, isNarrow, mobileTab, refs);
+    const target = focusTarget({ prior, state, isNarrow, mobileTab }, refs);
     target?.focus();
   }, [state, isNarrow, mobileTab, refs]);
 }
 
-function focusTarget(
-  state: RunUiState,
-  isNarrow: boolean,
-  mobileTab: MobileTab,
-  refs: FocusRefs,
-): HTMLElement | null {
+type FocusMove = {
+  prior: RunUiState;
+  state: RunUiState;
+  isNarrow: boolean;
+  mobileTab: MobileTab;
+};
+
+function focusTarget(move: FocusMove, refs: FocusRefs): HTMLElement | null {
+  const { state, isNarrow, mobileTab } = move;
+  // After a decision the run goes back to thinking, but focus belongs on the decision summary.
+  if (move.prior === 'awaiting_approval' && state === 'thinking') {
+    return refs.decisionRef.current ?? refs.primaryRef.current;
+  }
   if (state === 'thinking' || state === 'interrupted') {
     return refs.primaryRef.current;
   }

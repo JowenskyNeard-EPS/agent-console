@@ -44,6 +44,74 @@ test('duplicate_charge waits for a decision and Stop voids it', async ({ page })
   await expect(page.getByText('No refund was issued in this run.', { exact: true })).toBeVisible();
 });
 
+test('duplicate_charge approves the proposed refund', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Approve refund?' })).toBeFocused();
+
+  await page.getByRole('button', { name: 'Approve $48.00', exact: true }).click();
+  await expect(page.getByText('You approved a $48.00 refund.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Approve refund?' })).toHaveCount(0);
+  await expect(page.getByText('Done', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Refund of $48.00 issued (mock). No real money moved.', { exact: true }),
+  ).toBeVisible();
+  await expectNoViolations(page);
+});
+
+test('over_limit refuses the proposed amount and accepts an edited one', async ({ page }) => {
+  await page.goto('/');
+  await page.getByLabel('Scenario').selectOption('over_limit');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Approve refund?' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Approve $48.00', exact: true }).click();
+  const refusal = page.getByText('Not allowed: the amount must be between $0.01 and $30.00.', {
+    exact: true,
+  });
+  await expect(refusal).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Approve refund?' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Edit amount', exact: true }).click();
+  const amountField = page.getByLabel('Refund amount in dollars');
+  await expect(amountField).toBeFocused();
+  await expect(page.getByText('Maximum allowed: $30.00', { exact: true })).toBeVisible();
+  await expectNoViolations(page);
+
+  await amountField.press('Escape');
+  await expect(page.getByRole('button', { name: 'Edit amount', exact: true })).toBeFocused();
+  await page.getByRole('button', { name: 'Edit amount', exact: true }).click();
+  await page.getByLabel('Refund amount in dollars').fill('30');
+  await page.getByRole('button', { name: 'Approve edited amount', exact: true }).click();
+
+  await expect(
+    page.getByText('You changed the refund from $48.00 to $30.00 and approved it.', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('Refund of $30.00 issued (mock). No real money moved.', { exact: true }),
+  ).toBeVisible();
+});
+
+test('duplicate_charge rejects the refund with a reason', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Approve refund?' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Reject', exact: true }).click();
+  await page.getByLabel('Reason (optional)').fill('Separate order.');
+  await expectNoViolations(page);
+  await page.getByRole('button', { name: 'Confirm reject', exact: true }).click();
+
+  await expect(
+    page.getByText('You rejected the refund. Reason: Separate order.', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('You rejected the refund. No refund was issued.', { exact: true }),
+  ).toBeVisible();
+});
+
 async function expectNoViolations(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);

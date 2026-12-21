@@ -1,6 +1,6 @@
 import type { NewEvent } from '@console/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRunClient, startRun } from './run-client.js';
+import { createRunClient, decideApproval, startRun } from './run-client.js';
 import { storedEvent } from '../state/sample-events.js';
 
 afterEach(() => {
@@ -28,6 +28,36 @@ describe('run client', () => {
       ok: false,
       reason: 'failed',
     });
+  });
+
+  it('posts a decision and maps the approval route statuses', async () => {
+    const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(() =>
+      Promise.resolve(
+        new Response(JSON.stringify({ runId: 'run_1', approvalId: 'approval_1' }), {
+          status: 202,
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const decision = { approvalId: 'approval_1', decision: 'approved' as const, amountCents: 3000 };
+    await expect(decideApproval('run_1', decision)).resolves.toEqual({ ok: true });
+    const firstCall = fetchMock.mock.calls[0];
+    expect(firstCall?.[0]).toBe('/api/runs/run_1/approval');
+    expect(firstCall?.[1]).toMatchObject({ method: 'POST', body: JSON.stringify(decision) });
+
+    const expectations: [number, string][] = [
+      [422, 'amount_not_allowed'],
+      [409, 'not_pending'],
+      [404, 'not_found'],
+      [500, 'failed'],
+    ];
+    for (const [status, reason] of expectations) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: 'x' }), { status }))),
+      );
+      await expect(decideApproval('run_1', decision)).resolves.toEqual({ ok: false, reason });
+    }
   });
 
   it('treats 204 as a finished stream', async () => {

@@ -48,14 +48,14 @@ Merged:
 - Event model and SQLite store
 - Scripted agent with mocked read tools
 - Run start, stream and stop routes
-- Run console UI: pick a scenario, watch the live stream, stop or retry, and inspect the trace and developer view. Approval buttons are not on this screen.
+- Run console UI: pick a scenario, watch the live stream, stop or retry, and inspect the trace and developer view.
 - Foundation review fixes (error bodies, model outcomes, tool scope, store reads, stream ids)
 - Deploy skeleton
-- Approval gate: a refund proposal is checked by policy, waits for a human decision through `POST /api/runs/:runId/approval`, then runs the mock refund once. The approval card is read-only until the approval UI lands; Stop still works.
+- Approval gate: a refund proposal is checked by policy, waits for a human decision through `POST /api/runs/:runId/approval`, then runs the mock refund once. Stop voids a pending approval.
+- Approval UI: the approval card on the run screen (`web/src/console/ApprovalCard.tsx`) with Approve, Edit amount (up to the policy maximum) and Reject (optional reason). The server decides; a refused amount shows an inline error and the card stays open. After a decision the card collapses to a summary row. On mobile the "Needs your decision" badge jumps to the card.
 
 Next:
 
-- Approval UI (Approve, Edit amount, Reject buttons on the card; the route already exists)
 - Live provider
 - Trace view
 - Evals

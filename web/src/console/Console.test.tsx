@@ -1,7 +1,7 @@
-import type { NewEvent, StoredEvent } from '@console/shared';
+import type { ApprovalDecisionRequest, NewEvent, StoredEvent } from '@console/shared';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { RunClient, StreamHandlers } from '../api/run-client.js';
+import type { DecideApprovalResult, RunClient, StreamHandlers } from '../api/run-client.js';
 import { failureCauseText } from '../state/run-copy.js';
 import { storedEvent } from '../state/sample-events.js';
 import { Console } from './Console.js';
@@ -75,6 +75,7 @@ describe('Console', () => {
     const client: RunClient = {
       startRun: () => Promise.resolve({ ok: false, reason: 'failed' }),
       stopRun: () => Promise.resolve({ ok: false, reason: 'failed' }),
+      decideApproval: () => Promise.resolve({ ok: false, reason: 'failed' }),
       streamRun: () => Promise.resolve({ status: 'not_found' }),
     };
     render(<Console client={client} />);
@@ -114,7 +115,175 @@ describe('Console', () => {
     act(() => {
       harness.emit(event(2, approvalRequest()));
     });
-    expect(screen.getByRole('button', { name: 'Needs your decision' })).toBeInTheDocument();
+    const badge = screen.getByRole('button', { name: 'Needs your decision' });
+    expect(badge).toHaveFocus();
+
+    fireEvent.click(badge);
+
+    expect(screen.getByRole('heading', { name: 'Approve refund?' })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Needs your decision' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Approval card', () => {
+  it('approves the proposed amount once and collapses to a summary', async () => {
+    const harness = createHarness();
+    render(<Console client={harness.client} />);
+    await reachApproval(harness, approvalRequest());
+    expect(screen.getByRole('heading', { name: 'Approve refund?' })).toHaveFocus();
+    expect(screen.getByText("Agent's reasoning (not verified)")).toBeInTheDocument();
+
+    const approve = screen.getByRole('button', { name: 'Approve $48.00' });
+    fireEvent.click(approve);
+    fireEvent.click(approve);
+
+    expect(harness.decisions).toEqual([{ approvalId: 'approval_1', decision: 'approved' }]);
+    expect(approve).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Edit amount' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reject' })).toBeDisabled();
+
+    await settleDecision(harness, { ok: true });
+    expect(screen.getByRole('button', { name: 'Approve $48.00' })).toBeDisabled();
+    act(() => {
+      harness.emit(event(4, approvedDecision(4800)));
+    });
+
+    expect(screen.queryByRole('heading', { name: 'Approve refund?' })).not.toBeInTheDocument();
+    expect(screen.getByText('You approved a $48.00 refund.')).toHaveFocus();
+    expect(screen.getByText('Thinking')).toBeInTheDocument();
+
+    act(() => {
+      harness.emit(event(5, refundResult()));
+      harness.emit(event(6, completed('refund_issued')));
+    });
+    expect(screen.getByText('You approved a $48.00 refund.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Refund of $48.00 issued (mock). No real money moved.'),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the card open with an inline error when the server refuses the amount', async () => {
+    const harness = createHarness();
+    render(<Console client={harness.client} />);
+    await reachApproval(harness, overLimitRequest());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Approve $48.00' }));
+    await settleDecision(harness, { ok: false, reason: 'amount_not_allowed' });
+
+    const error = screen.getByText('Not allowed: the amount must be between $0.01 and $30.00.');
+    expect(error).toHaveFocus();
+    expect(screen.getByRole('heading', { name: 'Approve refund?' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approve $48.00' })).toBeEnabled();
+    expect(screen.getByText('Needs your decision')).toBeInTheDocument();
+  });
+
+  it('edits the amount within the field and sends only the edited cents', async () => {
+    const harness = createHarness();
+    render(<Console client={harness.client} />);
+    await reachApproval(harness, overLimitRequest());
+
+    const editButton = screen.getByRole('button', { name: 'Edit amount' });
+    fireEvent.click(editButton);
+    expect(editButton).toHaveAttribute('aria-expanded', 'true');
+    const field = screen.getByLabelText('Refund amount in dollars');
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue(48);
+    expect(screen.getByText('Maximum allowed: $30.00')).toBeInTheDocument();
+
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(screen.queryByLabelText('Refund amount in dollars')).not.toBeInTheDocument();
+    expect(editButton).toHaveFocus();
+
+    fireEvent.click(editButton);
+    fireEvent.change(screen.getByLabelText('Refund amount in dollars'), {
+      target: { value: '30' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve edited amount' }));
+    expect(harness.decisions).toEqual([
+      { approvalId: 'approval_1', decision: 'approved', amountCents: 3000 },
+    ]);
+
+    await settleDecision(harness, { ok: true });
+    act(() => {
+      harness.emit(event(4, editedDecision()));
+    });
+    expect(
+      screen.getByText('You changed the refund from $48.00 to $30.00 and approved it.'),
+    ).toHaveFocus();
+  });
+
+  it('does not send an edited amount that is not dollars and cents', async () => {
+    const harness = createHarness();
+    render(<Console client={harness.client} />);
+    await reachApproval(harness, overLimitRequest());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit amount' }));
+    fireEvent.change(screen.getByLabelText('Refund amount in dollars'), {
+      target: { value: '12.345' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve edited amount' }));
+
+    expect(harness.decisions).toEqual([]);
+    expect(
+      screen.getByText('Not allowed: enter an amount in dollars and cents, like 30.00.'),
+    ).toHaveFocus();
+  });
+
+  it('rejects with an optional reason and returns focus on Cancel', async () => {
+    const harness = createHarness();
+    render(<Console client={harness.client} />);
+    await reachApproval(harness, approvalRequest());
+
+    const rejectButton = screen.getByRole('button', { name: 'Reject' });
+    fireEvent.click(rejectButton);
+    expect(screen.getByLabelText('Reason (optional)')).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(rejectButton).toHaveFocus();
+
+    fireEvent.click(rejectButton);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm reject' }));
+    expect(harness.decisions).toEqual([
+      { approvalId: 'approval_1', decision: 'rejected', rejectionReason: null },
+    ]);
+
+    await settleDecision(harness, { ok: true });
+    act(() => {
+      harness.emit(event(4, rejectedDecision()));
+      harness.emit(event(5, completed('rejected_by_human')));
+    });
+    expect(screen.getByText('You rejected the refund. Reason: none given.')).toBeInTheDocument();
+    expect(screen.getByText('You rejected the refund. No refund was issued.')).toHaveFocus();
+  });
+
+  it('sends a trimmed rejection reason', async () => {
+    const harness = createHarness();
+    render(<Console client={harness.client} />);
+    await reachApproval(harness, approvalRequest());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reject' }));
+    const reasonField = screen.getByLabelText('Reason (optional)');
+    expect(reasonField).toHaveAttribute('maxLength', '200');
+    fireEvent.change(reasonField, { target: { value: '  Separate order.  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm reject' }));
+
+    expect(harness.decisions).toEqual([
+      { approvalId: 'approval_1', decision: 'rejected', rejectionReason: 'Separate order.' },
+    ]);
+  });
+
+  it('voids a pending approval on Stop', async () => {
+    const harness = createHarness();
+    render(<Console client={harness.client} />);
+    await reachApproval(harness, approvalRequest());
+
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    });
+
+    expect(screen.queryByRole('heading', { name: 'Approve refund?' })).not.toBeInTheDocument();
+    expect(screen.getByText('Approval cancelled.')).toBeInTheDocument();
+    expect(screen.getByText('No refund was issued in this run.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toHaveFocus();
   });
 });
 
@@ -122,6 +291,8 @@ type Harness = {
   client: RunClient;
   ready: Promise<void>;
   emit: (stored: StoredEvent) => void;
+  decisions: ApprovalDecisionRequest[];
+  resolveDecision: (result: DecideApprovalResult) => void;
 };
 
 function createHarness(): Harness {
@@ -130,11 +301,19 @@ function createHarness(): Harness {
   const ready = new Promise<void>((resolve) => {
     resolveReady = resolve;
   });
+  const decisions: ApprovalDecisionRequest[] = [];
+  let resolveDecision: (result: DecideApprovalResult) => void = () => undefined;
   const client: RunClient = {
     startRun: () => Promise.resolve({ ok: true, runId: 'run_test' }),
     stopRun: () => {
       handlers?.onEvent(event(99, { type: 'run_interrupted', reason: 'user_stop' }));
       return Promise.resolve({ ok: true, runId: 'run_test' });
+    },
+    decideApproval: (_runId, decision) => {
+      decisions.push(decision);
+      return new Promise((resolve) => {
+        resolveDecision = resolve;
+      });
     },
     streamRun: (request) => {
       handlers = request.handlers;
@@ -152,7 +331,27 @@ function createHarness(): Harness {
     emit(stored) {
       handlers?.onEvent(stored);
     },
+    decisions,
+    resolveDecision(result) {
+      resolveDecision(result);
+    },
   };
+}
+
+async function reachApproval(harness: Harness, request: NewEvent): Promise<void> {
+  await startRun(harness);
+  act(() => {
+    harness.emit(event(1, started('duplicate_charge')));
+    harness.emit(event(2, refundCall()));
+    harness.emit(event(3, request));
+  });
+}
+
+async function settleDecision(harness: Harness, result: DecideApprovalResult): Promise<void> {
+  await act(async () => {
+    harness.resolveDecision(result);
+    await Promise.resolve();
+  });
 }
 
 async function startRun(harness: Harness): Promise<void> {
@@ -237,4 +436,68 @@ function approvalRequest(): NewEvent {
     policySummary: 'Within 60 days. Refund allowed up to $48.00.',
     agentReasoning: 'The customer was charged twice.',
   };
+}
+
+function overLimitRequest(): NewEvent {
+  return {
+    type: 'approval_requested',
+    approvalId: 'approval_1',
+    callId: 'call_3',
+    chargeId: 'ch_1042',
+    proposedAmountCents: 4800,
+    maxAllowedAmountCents: 3000,
+    policySummary: 'Within 60 days. Refund allowed up to $30.00.',
+    agentReasoning: 'The customer wants a full refund.',
+  };
+}
+
+function approvedDecision(finalAmountCents: number): NewEvent {
+  return {
+    type: 'approval_decided',
+    approvalId: 'approval_1',
+    decision: 'approved',
+    edited: false,
+    originalAmountCents: finalAmountCents,
+    finalAmountCents,
+    rejectionReason: null,
+  };
+}
+
+function editedDecision(): NewEvent {
+  return {
+    type: 'approval_decided',
+    approvalId: 'approval_1',
+    decision: 'approved',
+    edited: true,
+    originalAmountCents: 4800,
+    finalAmountCents: 3000,
+    rejectionReason: null,
+  };
+}
+
+function rejectedDecision(): NewEvent {
+  return {
+    type: 'approval_decided',
+    approvalId: 'approval_1',
+    decision: 'rejected',
+    edited: false,
+    originalAmountCents: 4800,
+    finalAmountCents: null,
+    rejectionReason: null,
+  };
+}
+
+function refundResult(): NewEvent {
+  return {
+    type: 'tool_result',
+    callId: 'call_refund',
+    toolName: 'issue_refund',
+    ok: true,
+    output: { refundId: 're_1', amountCents: 4800 },
+    errorMessage: null,
+  };
+}
+
+function completed(outcome: 'refund_issued' | 'rejected_by_human'): NewEvent {
+  return { type: 'run_completed', outcome, summary: 'Finished.' };
 }

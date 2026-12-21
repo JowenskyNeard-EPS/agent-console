@@ -6,6 +6,8 @@ Change: scenario picker, reload and resume, and a mobile "Needs your decision" b
 
 Change (2026-12-16): an unreadable trace row does not show a payload. The server does not send one.
 
+Change: the approval card's field labels, error messages, and focus after a decision (section 6).
+
 ## Contents
 
 1. Principles
@@ -133,9 +135,17 @@ Buttons, left to right:
 
 Rules:
 
-- The server decides. If it refuses an edited amount, the card stays open with an inline error: "Not allowed: <reason>." The client may pre-check but never decides.
-- Buttons disable while a decision is submitting. A second press does nothing.
-- After a decision the card collapses to a summary row (focus moves to it):
+- The server decides. If it refuses an amount, the card stays open with an inline error: "Not allowed: <reason>." The client may pre-check but never decides. The client checks only that the edited text is dollars and cents; the policy maximum is checked by the server.
+- Inline errors (focus moves to the error):
+  - Server refuses the amount (422): "Not allowed: the amount must be between $0.01 and $Y."
+  - Edited text is not dollars and cents: "Not allowed: enter an amount in dollars and cents, like 30.00."
+  - Approval no longer open (409): "Not allowed: this approval is no longer open."
+  - Run not found (404): "Not allowed: this run was not found."
+  - Network or other failure: "The decision could not be sent. Try again."
+- Field labels: "Refund amount in dollars" (prefilled with the proposed amount) and "Reason (optional)" with the helper "Up to 200 characters." An empty reason is sent as none.
+- Edit amount and Reject are toggle buttons with aria-expanded. Opening one moves focus to its field. Cancel and Escape close it and return focus to its button.
+- Buttons disable while a decision is submitting, and stay disabled after the server accepts it until `approval_decided` arrives. A second press does nothing.
+- After a decision the card collapses to a summary row (focus moves to it, even though the state returns to thinking). The row stays for the rest of the run:
   - "You approved a $X refund."
   - "You changed the refund from $X to $Y and approved it."
   - "You rejected the refund. Reason: <text or none given>."
