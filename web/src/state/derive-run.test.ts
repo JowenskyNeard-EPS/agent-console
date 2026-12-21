@@ -182,7 +182,7 @@ describe('derived run view', () => {
       throw new Error('Expected a grouped token row');
     }
     expect(tokens.text).toBe('Hello there');
-    expect(rows[2]).toEqual({ kind: 'unreadable', id: 4 });
+    expect(rows[2]).toEqual({ kind: 'unreadable', id: 4, step: 1, isIndented: true });
   });
 });
 

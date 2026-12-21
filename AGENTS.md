@@ -54,10 +54,10 @@ Merged:
 - Approval gate: a refund proposal is checked by policy, waits for a human decision through `POST /api/runs/:runId/approval`, then runs the mock refund once. Stop voids a pending approval.
 - Approval UI: the approval card on the run screen (`web/src/console/ApprovalCard.tsx`) with Approve, Edit amount (up to the policy maximum) and Reject (optional reason). The server decides; a refused amount shows an inline error and the card stays open. After a decision the card collapses to a summary row. On mobile the "Needs your decision" badge jumps to the card.
 - Live provider: `api/src/agent/anthropic-provider.ts`, off by default (`MODEL_PROVIDER=scripted`). The run loop assigns every tool call id (`call_1`, `call_2`, ...), checks a step cap and a daily token budget (SQLite `token_usage` table) before every model call, and records reported usage after. One live run at a time (`429 live_busy`). Stop aborts the in-flight request. Config is validated at startup (`api/src/provider-config.ts`). No model is chosen yet.
+- Trace view: the flat trace list (`web/src/console/TracePanel.tsx`) shows plain-word summaries built from each event's fields (`web/src/state/trace-summaries.ts`), time since the run started, rows grouped and indented by model call step, and a "Needs attention" icon and text on failed tools, guard flags, failed runs and stopped runs. Web only; no event or schema change.
 
 Next:
 
-- Trace view
 - Evals
 - Demo limits
 - Live toggle (kept, not cut)

@@ -7,29 +7,63 @@ type TracePanelProps = {
   rows: TraceRowView[];
 };
 
+export const NEEDS_ATTENTION_TEXT = 'Needs attention:';
+
 export function TracePanel({ rows }: TracePanelProps): ReactElement {
   if (rows.length === 0) {
     return <p>{EMPTY_TRACE}</p>;
   }
   return (
-    <ol className="stack">
+    <ol className="stack trace-list">
       {rows.map((row) => (
-        <li key={`${row.kind}-${row.id}`}>
-          <Disclosure summary={traceSummary(row)}>{traceDetail(row)}</Disclosure>
+        <li key={`${row.kind}-${row.id}`} className={traceRowClass(row)}>
+          <Disclosure summary={<TraceSummary row={row} />}>{traceDetail(row)}</Disclosure>
         </li>
       ))}
     </ol>
   );
 }
 
-function traceSummary(row: TraceRowView): string {
+function traceRowClass(row: TraceRowView): string {
+  if (row.isIndented) {
+    return 'trace-row trace-row--indented';
+  }
+  return 'trace-row';
+}
+
+// Spaces between the spans keep the button's accessible name readable.
+function TraceSummary({ row }: { row: TraceRowView }): ReactElement {
   if (row.kind === 'unreadable') {
-    return `Unreadable event #${row.id} (kept, not shown)`;
+    return <span className="trace-summary">{`Unreadable event #${row.id} (kept, not shown)`}</span>;
   }
-  if (row.kind === 'tokens') {
-    return `${row.id} ${formatEventTime(row.at)} token_chunk ${row.summary}`;
-  }
-  return `${row.id} ${formatEventTime(row.at)} ${row.eventType} ${row.summary}`;
+  const eventType = row.kind === 'tokens' ? 'token_chunk' : row.eventType;
+  const hasAttention = row.kind === 'event' && row.needsAttention;
+  return (
+    <span className="trace-row-content">
+      <span className="trace-meta">
+        <span>{row.id}</span> <span>{formatEventTime(row.at)}</span>{' '}
+        {row.relativeTime === null ? null : <span>{row.relativeTime}</span>}{' '}
+        {row.step === null ? null : <span>{`Step ${row.step}`}</span>} <span>{eventType}</span>
+      </span>{' '}
+      <span className="trace-summary">
+        {hasAttention ? <AttentionMarker /> : null}
+        {hasAttention ? ' ' : null}
+        {row.summary}
+      </span>
+    </span>
+  );
+}
+
+function AttentionMarker(): ReactElement {
+  return (
+    <span className="trace-attention">
+      <svg className="trace-attention-icon" viewBox="0 0 16 16" aria-hidden="true">
+        <polygon points="8,2 14,13 2,13" />
+        <path d="M8 6 L8 9 M8 11 L8 11.5" />
+      </svg>
+      {NEEDS_ATTENTION_TEXT}
+    </span>
+  );
 }
 
 function traceDetail(row: TraceRowView): ReactElement {

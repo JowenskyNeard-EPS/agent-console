@@ -8,6 +8,8 @@ Change (2026-12-16): an unreadable trace row does not show a payload. The server
 
 Change: the approval card's field labels, error messages, and focus after a decision (section 6).
 
+Change: trace rows get plain-word summaries, time since the run started, step grouping and a "Needs attention" marker (section 7).
+
 ## Contents
 
 1. Principles
@@ -152,11 +154,33 @@ Rules:
 
 ## 7. Trace and Developer views
 
-Trace (flat list, newest at the bottom):
+Trace (flat list, newest at the bottom, ordered by event id; one `<ol>`, no collapsing):
 
-- Row: sequence number, time, event type, one-line summary. Rows expand to show the event JSON.
-- An event that fails validation shows a degraded row: "Unreadable event #N (kept, not shown)". The payload is not sent to the browser. Expanded text: "Details are not sent to the browser." Nothing crashes.
+- Row, first line (muted, small): sequence number, clock time (UTC), time since the `run_started` event (for example "+0.4s", or "+5m 07s" after a minute), step number when the row belongs to a model call, and event type.
+- Row, second line: a one-line summary in plain words, built from the event's own fields:
+
+  | Event                | Summary                                                                                                |
+  | -------------------- | ------------------------------------------------------------------------------------------------------ |
+  | `run_started`        | "Started <scenario title>, Demo run" or "Live run", plus " (retry)" for a retry                        |
+  | `model_call`         | "Model call <step>"                                                                                    |
+  | token chunks         | "Agent text: <first 80 characters>..." (whitespace folded to single spaces)                            |
+  | `tool_call`          | "<tool label> on <charge id>"; for `issue_refund`: "Proposed refund of $X on <charge id>"              |
+  | `tool_result`        | "<tool label> ok", or "<tool label> failed: <first 80 characters of the message>..."                   |
+  | `approval_requested` | "Approval requested: $X proposed, $Y maximum"                                                          |
+  | `approval_decided`   | "You approved $X", "You changed $X to $Y and approved", or "You rejected the refund"                   |
+  | `guard_flagged`      | "Instruction ignored: text in a tool result tried to change the task"                                  |
+  | `run_interrupted`    | "Run stopped"                                                                                          |
+  | `run_failed`         | "Run failed: <error code>"                                                                             |
+  | `run_completed`      | "Run completed: " plus the outcome line from section 5 (for example "Run completed: No action taken.") |
+
+  "..." is added only when text was cut. Summaries are plain text; agent text and tool output are never rendered as HTML.
+
+- Step grouping: rows after a `model_call`, up to the next one, share its step number and get a small left indent with a border line. The `model_call` row itself, `run_started` and the final event stay unindented.
+- "Needs attention" marker (warning icon plus the text "Needs attention:", never color alone) before the summary of a failed `tool_result`, `guard_flagged`, `run_failed` and `run_interrupted`.
+- Rows expand to show the event JSON.
+- An event that fails validation shows a degraded row: "Unreadable event #N (kept, not shown)". It has no time and no summary. The payload is not sent to the browser. Expanded text: "Details are not sent to the browser." Nothing crashes. It takes the step and indent of the rows around it.
 - Token chunks are grouped into one row per model message.
+- Trace updates are never announced; the run area's live region is the only one. Rows already drawn do not move as new rows stream in. Works at 360px wide.
 
 Developer view:
 

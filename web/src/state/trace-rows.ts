@@ -1,19 +1,27 @@
-import type { StoredEvent } from '@console/shared';
-import { toolLabel } from './tool-rows.js';
+import { isTerminalEventType, type StoredEvent } from '@console/shared';
+import {
+  agentTextSummary,
+  eventSummary,
+  formatRelativeTime,
+  needsAttention,
+} from './trace-summaries.js';
 
-export type TraceRowView =
+type TraceRowContent =
   | {
       kind: 'event';
       id: number;
       at: string;
+      relativeTime: string | null;
       eventType: string;
       summary: string;
+      needsAttention: boolean;
       detailJson: string;
     }
   | {
       kind: 'tokens';
       id: number;
       at: string;
+      relativeTime: string | null;
       summary: string;
       text: string;
       detailJson: string;
@@ -23,12 +31,23 @@ export type TraceRowView =
       id: number;
     };
 
+// step is the model call a row belongs to; null before the first model call and on the
+// run_started and final rows, which stay unindented.
+type TraceRowGroup = {
+  step: number | null;
+  isIndented: boolean;
+};
+
+export type TraceRowView = TraceRowContent & TraceRowGroup;
+
+type TokenChunkEvent = StoredEvent & { type: 'token_chunk' };
+
 export function buildTraceRows(events: StoredEvent[], unreadableIds: number[]): TraceRowView[] {
   const rows = rowsFromEvents(events);
   for (const eventId of unreadableIds) {
     rows.push({ kind: 'unreadable', id: eventId });
   }
-  return sortRows(rows);
+  return groupRowsByStep(sortRows(rows), events);
 }
 
 export function formatEventTime(isoTime: string): string {
@@ -41,50 +60,67 @@ export function formatEventTime(isoTime: string): string {
   });
 }
 
-function rowsFromEvents(events: StoredEvent[]): TraceRowView[] {
-  const rows: TraceRowView[] = [];
+function rowsFromEvents(events: StoredEvent[]): TraceRowContent[] {
+  const rows: TraceRowContent[] = [];
   const seenCallIds: string[] = [];
+  const startedAt = findRunStartedAt(events);
   for (const event of events) {
     if (event.type === 'token_chunk') {
-      pushTokenRow(rows, events, event, seenCallIds);
+      pushTokenRow({ rows, events, event, seenCallIds, startedAt });
       continue;
     }
-    rows.push(eventTraceRow(event));
+    rows.push(eventTraceRow(event, events, startedAt));
   }
   return rows;
 }
 
-function pushTokenRow(
-  rows: TraceRowView[],
-  events: StoredEvent[],
-  event: StoredEvent & { type: 'token_chunk' },
-  seenCallIds: string[],
-): void {
-  if (seenCallIds.includes(event.callId)) {
+function findRunStartedAt(events: StoredEvent[]): string | null {
+  for (const event of events) {
+    if (event.type === 'run_started') {
+      return event.at;
+    }
+  }
+  return null;
+}
+
+function relativeTimeFor(startedAt: string | null, at: string): string | null {
+  if (startedAt === null) {
+    return null;
+  }
+  return formatRelativeTime(startedAt, at);
+}
+
+function pushTokenRow(input: {
+  rows: TraceRowContent[];
+  events: StoredEvent[];
+  event: TokenChunkEvent;
+  seenCallIds: string[];
+  startedAt: string | null;
+}): void {
+  if (input.seenCallIds.includes(input.event.callId)) {
     return;
   }
-  seenCallIds.push(event.callId);
-  const chunks = chunksForCall(events, event.callId);
+  input.seenCallIds.push(input.event.callId);
+  const chunks = chunksForCall(input.events, input.event.callId);
   const first = chunks[0];
   const last = chunks[chunks.length - 1];
   if (first === undefined || last === undefined) {
     return;
   }
-  rows.push({
+  const text = joinChunkText(chunks);
+  input.rows.push({
     kind: 'tokens',
     id: first.id,
     at: last.at,
-    summary: 'Agent text',
-    text: joinChunkText(chunks),
+    relativeTime: relativeTimeFor(input.startedAt, last.at),
+    summary: agentTextSummary(text),
+    text,
     detailJson: JSON.stringify(chunks, null, 2),
   });
 }
 
-function chunksForCall(
-  events: StoredEvent[],
-  callId: string,
-): Array<StoredEvent & { type: 'token_chunk' }> {
-  const chunks: Array<StoredEvent & { type: 'token_chunk' }> = [];
+function chunksForCall(events: StoredEvent[], callId: string): TokenChunkEvent[] {
+  const chunks: TokenChunkEvent[] = [];
   for (const event of events) {
     if (event.type === 'token_chunk' && event.callId === callId) {
       chunks.push(event);
@@ -93,7 +129,7 @@ function chunksForCall(
   return chunks;
 }
 
-function joinChunkText(chunks: Array<StoredEvent & { type: 'token_chunk' }>): string {
+function joinChunkText(chunks: TokenChunkEvent[]): string {
   let text = '';
   for (const chunk of chunks) {
     text += chunk.text;
@@ -101,50 +137,52 @@ function joinChunkText(chunks: Array<StoredEvent & { type: 'token_chunk' }>): st
   return text;
 }
 
-function eventTraceRow(event: StoredEvent): TraceRowView {
+function eventTraceRow(
+  event: StoredEvent,
+  events: StoredEvent[],
+  startedAt: string | null,
+): TraceRowContent {
   return {
     kind: 'event',
     id: event.id,
     at: event.at,
+    relativeTime: relativeTimeFor(startedAt, event.at),
     eventType: event.type,
-    summary: eventSummary(event),
+    summary: eventSummary(event, events),
+    needsAttention: needsAttention(event),
     detailJson: JSON.stringify(event, null, 2),
   };
 }
 
-function eventSummary(event: StoredEvent): string {
-  switch (event.type) {
-    case 'run_started':
-      return `Started ${event.scenarioId}`;
-    case 'model_call':
-      return `Model call ${event.step}`;
-    case 'token_chunk':
-      return 'Agent text';
-    case 'tool_call':
-      return toolLabel(event.toolName);
-    case 'tool_result':
-      return event.ok ? `${toolLabel(event.toolName)} ok` : `${toolLabel(event.toolName)} failed`;
-    case 'approval_requested':
-      return 'Approval requested';
-    case 'approval_decided':
-      return `Approval ${event.decision}`;
-    case 'run_interrupted':
-      return 'Run stopped';
-    case 'run_failed':
-      return 'Run failed';
-    case 'run_completed':
-      return 'Run completed';
-    case 'guard_flagged':
-      return 'Guard flagged';
-    default: {
-      const unexpected: never = event;
-      return unexpected;
-    }
-  }
-}
-
-function sortRows(rows: TraceRowView[]): TraceRowView[] {
+function sortRows(rows: TraceRowContent[]): TraceRowContent[] {
   const sorted = rows.slice();
   sorted.sort((left, right) => left.id - right.id);
   return sorted;
+}
+
+function groupRowsByStep(rows: TraceRowContent[], events: StoredEvent[]): TraceRowView[] {
+  const eventsById = new Map<number, StoredEvent>();
+  for (const event of events) {
+    eventsById.set(event.id, event);
+  }
+  const grouped: TraceRowView[] = [];
+  let currentStep: number | null = null;
+  for (const row of rows) {
+    const event = eventsById.get(row.id);
+    if (event?.type === 'model_call') {
+      currentStep = event.step;
+      grouped.push({ ...row, step: event.step, isIndented: false });
+      continue;
+    }
+    if (event !== undefined && isOutsideSteps(event)) {
+      grouped.push({ ...row, step: null, isIndented: false });
+      continue;
+    }
+    grouped.push({ ...row, step: currentStep, isIndented: currentStep !== null });
+  }
+  return grouped;
+}
+
+function isOutsideSteps(event: StoredEvent): boolean {
+  return event.type === 'run_started' || isTerminalEventType(event.type);
 }

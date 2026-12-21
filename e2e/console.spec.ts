@@ -44,6 +44,20 @@ test('duplicate_charge waits for a decision and Stop voids it', async ({ page })
   await expect(page.getByText('No refund was issued in this run.', { exact: true })).toBeVisible();
 });
 
+test('duplicate_charge shows the approval amounts in the trace', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Approve refund?' })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Trace' }).click();
+  const tracePanel = page.getByRole('tabpanel', { name: 'Trace' });
+  await expect(
+    tracePanel.getByText('Approval requested: $48.00 proposed, $48.00 maximum', { exact: true }),
+  ).toBeVisible();
+  await expect(tracePanel.getByText('Model call 1', { exact: true })).toBeVisible();
+  await expectNoViolations(page);
+});
+
 test('duplicate_charge approves the proposed refund', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
