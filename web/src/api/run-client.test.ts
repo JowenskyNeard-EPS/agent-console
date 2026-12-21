@@ -30,6 +30,29 @@ describe('run client', () => {
     });
   });
 
+  it('tells live_busy apart from other 429 answers on start', async () => {
+    const expectations: [string, string][] = [
+      ['live_busy', 'live_busy'],
+      ['demo_busy', 'busy'],
+    ];
+    for (const [error, reason] of expectations) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error }), { status: 429 }))),
+      );
+      await expect(startRun('duplicate_charge', null)).resolves.toEqual({ ok: false, reason });
+    }
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('not json', { status: 429 }))),
+    );
+    await expect(startRun('duplicate_charge', null)).resolves.toEqual({
+      ok: false,
+      reason: 'busy',
+    });
+  });
+
   it('posts a decision and maps the approval route statuses', async () => {
     const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(() =>
       Promise.resolve(

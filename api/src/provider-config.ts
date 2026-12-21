@@ -1,0 +1,100 @@
+import { z } from 'zod';
+
+export type LiveProviderConfig = {
+  kind: 'live';
+  apiKey: string;
+  model: string;
+  maxOutputTokens: number;
+  maxSteps: number;
+  dailyTokenBudget: number;
+};
+
+export type ProviderConfig = { kind: 'scripted' } | LiveProviderConfig;
+
+// The message names variables only. It never repeats a value, so the key cannot leak.
+export class ProviderConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ProviderConfigError';
+  }
+}
+
+const LIVE_VARIABLE_NAMES = [
+  'ANTHROPIC_API_KEY',
+  'LIVE_MODEL',
+  'LIVE_MAX_OUTPUT_TOKENS',
+  'LIVE_MAX_STEPS',
+  'LIVE_DAILY_TOKEN_BUDGET',
+] as const;
+
+const providerChoiceSchema = z.enum(['scripted', 'live']);
+
+const requiredTextSchema = z.string().trim().min(1);
+
+const positiveLimitSchema = z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER);
+
+const liveEnvironmentSchema = z.object({
+  ANTHROPIC_API_KEY: requiredTextSchema,
+  LIVE_MODEL: requiredTextSchema,
+  LIVE_MAX_OUTPUT_TOKENS: positiveLimitSchema,
+  LIVE_MAX_STEPS: positiveLimitSchema,
+  LIVE_DAILY_TOKEN_BUDGET: positiveLimitSchema,
+});
+
+export function readProviderConfig(env: NodeJS.ProcessEnv): ProviderConfig {
+  const choice = readProviderChoice(env.MODEL_PROVIDER);
+  if (choice === 'scripted') {
+    return { kind: 'scripted' };
+  }
+  return readLiveConfig(env);
+}
+
+function readProviderChoice(rawValue: string | undefined): 'scripted' | 'live' {
+  if (rawValue === undefined || rawValue.trim().length === 0) {
+    return 'scripted';
+  }
+  const parsed = providerChoiceSchema.safeParse(rawValue.trim());
+  if (!parsed.success) {
+    throw new ProviderConfigError('MODEL_PROVIDER must be scripted or live.');
+  }
+  return parsed.data;
+}
+
+function readLiveConfig(env: NodeJS.ProcessEnv): LiveProviderConfig {
+  const parsed = liveEnvironmentSchema.safeParse(pickLiveVariables(env));
+  if (!parsed.success) {
+    const names = invalidVariableNames(parsed.error);
+    throw new ProviderConfigError(
+      `MODEL_PROVIDER is live, but these values are missing or invalid: ${names.join(', ')}.`,
+    );
+  }
+  return {
+    kind: 'live',
+    apiKey: parsed.data.ANTHROPIC_API_KEY,
+    model: parsed.data.LIVE_MODEL,
+    maxOutputTokens: parsed.data.LIVE_MAX_OUTPUT_TOKENS,
+    maxSteps: parsed.data.LIVE_MAX_STEPS,
+    dailyTokenBudget: parsed.data.LIVE_DAILY_TOKEN_BUDGET,
+  };
+}
+
+// Only the live names are read, and a blank value counts as missing.
+function pickLiveVariables(env: NodeJS.ProcessEnv): Record<string, string | undefined> {
+  const picked: Record<string, string | undefined> = {};
+  for (const name of LIVE_VARIABLE_NAMES) {
+    const rawValue = env[name];
+    picked[name] = rawValue === undefined || rawValue.trim().length === 0 ? undefined : rawValue;
+  }
+  return picked;
+}
+
+function invalidVariableNames(error: z.ZodError): string[] {
+  const names: string[] = [];
+  for (const issue of error.issues) {
+    const name = String(issue.path[0]);
+    if (!names.includes(name)) {
+      names.push(name);
+    }
+  }
+  return names;
+}

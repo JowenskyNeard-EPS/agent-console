@@ -2,7 +2,7 @@ import type { ApprovalDecisionRequest, NewEvent, StoredEvent } from '@console/sh
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DecideApprovalResult, RunClient, StreamHandlers } from '../api/run-client.js';
-import { failureCauseText } from '../state/run-copy.js';
+import { failureCauseText } from '../state/failure-copy.js';
 import { storedEvent } from '../state/sample-events.js';
 import { Console } from './Console.js';
 
@@ -67,6 +67,20 @@ describe('Console', () => {
     expect(screen.getByText('Stopped')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toHaveFocus();
     expect(screen.getByText('No refund was issued in this run.')).toBeInTheDocument();
+  });
+
+  it('says a live run is already in progress when the server answers live_busy', async () => {
+    const client: RunClient = {
+      startRun: () => Promise.resolve({ ok: false, reason: 'live_busy' }),
+      stopRun: () => Promise.resolve({ ok: false, reason: 'failed' }),
+      decideApproval: () => Promise.resolve({ ok: false, reason: 'failed' }),
+      streamRun: () => Promise.resolve({ status: 'finished' }),
+    };
+    render(<Console client={client} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+    expect(
+      await screen.findByText('A live run is already in progress. Try again when it finishes.'),
+    ).toBeInTheDocument();
   });
 
   it('shows Run not found and returns to idle without starting', async () => {

@@ -23,6 +23,7 @@ export const ApiErrorSchema = z.strictObject({
     'run_not_found',
     'run_not_active',
     'demo_busy',
+    'live_busy',
     'stream_limit',
     'run_not_started',
     'internal_error',

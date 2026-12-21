@@ -1,4 +1,5 @@
 import { formatCents, type JsonValue, type RunOutcome, type StoredEvent } from '@console/shared';
+import { failureCauseText } from './failure-copy.js';
 import type { RunUiState } from './run-state.js';
 
 export const GUARD_NOTICE =
@@ -7,14 +8,6 @@ export const GUARD_NOTICE =
 export const NO_REFUND_TEXT = 'No refund was issued in this run.';
 export const REFUND_BEFORE_STOP_TEXT = 'A refund was issued before the run stopped.';
 export const APPROVAL_CANCELLED_TEXT = 'Approval cancelled.';
-
-const TOOL_NOT_AVAILABLE_CAUSE = 'The refund tool is not available yet, so no refund was sent.';
-const INCOMPLETE_TURN_CAUSE = 'The agent stopped before finishing its turn.';
-const PROVIDER_ERROR_CAUSE = 'The model could not complete the run.';
-const SERVER_RESTARTED_CAUSE = 'The server restarted before this run finished.';
-const APPROVAL_EXPIRED_CAUSE = 'No decision was made in time, so no refund was sent.';
-const REFUND_BLOCKED_CAUSE = 'The refund was blocked because no matching approval was found.';
-const UNKNOWN_FAILURE_CAUSE = 'The run failed.';
 
 export type AgentMessageView = {
   callId: string;
@@ -65,28 +58,6 @@ function outcomeLine(outcome: RunOutcome, amountCents: number): string {
       return unexpected;
     }
   }
-}
-
-export function failureCauseText(errorCode: string): string {
-  if (errorCode === 'tool_not_available') {
-    return TOOL_NOT_AVAILABLE_CAUSE;
-  }
-  if (errorCode === 'incomplete_turn') {
-    return INCOMPLETE_TURN_CAUSE;
-  }
-  if (errorCode === 'provider_error') {
-    return PROVIDER_ERROR_CAUSE;
-  }
-  if (errorCode === 'server_restarted') {
-    return SERVER_RESTARTED_CAUSE;
-  }
-  if (errorCode === 'approval_expired') {
-    return APPROVAL_EXPIRED_CAUSE;
-  }
-  if (errorCode === 'refund_blocked') {
-    return REFUND_BLOCKED_CAUSE;
-  }
-  return UNKNOWN_FAILURE_CAUSE;
 }
 
 export function runFailureText(events: StoredEvent[]): string | null {

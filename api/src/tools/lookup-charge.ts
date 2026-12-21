@@ -1,5 +1,4 @@
-import { findCharge } from '@console/shared';
-import { z } from 'zod';
+import { LookupChargeArgumentsSchema, findCharge } from '@console/shared';
 import {
   invalidArguments,
   toJsonValue,
@@ -12,14 +11,10 @@ export const SIMULATED_BILLING_TIMEOUT_CHARGE_ID = 'ch_3000';
 
 const BILLING_TIMEOUT_MESSAGE = 'Billing system timed out (simulated)';
 
-const lookupChargeArgumentsSchema = z.strictObject({
-  chargeId: z.string(),
-});
-
 export const lookupChargeTool: AgentTool = {
   toolName: 'lookup_charge',
   execute(toolArguments: unknown, context: ToolContext): ToolResult {
-    const parsed = lookupChargeArgumentsSchema.safeParse(toolArguments);
+    const parsed = LookupChargeArgumentsSchema.safeParse(toolArguments);
     if (!parsed.success) {
       return invalidArguments(parsed.error);
     }

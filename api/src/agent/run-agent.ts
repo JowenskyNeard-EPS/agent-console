@@ -25,10 +25,12 @@ import {
   appendModelCall,
   appendProviderError,
   appendRunStarted,
+  appendSpendLimitFailure,
   appendTextStep,
   appendToolCall,
   appendToolUnavailable,
 } from './run-events.js';
+import { checkSpendLimits, recordModelUsage } from './spend-limits.js';
 import { recordToolResult } from './tool-results.js';
 import { isStopRequested } from './stop-signal.js';
 
@@ -46,6 +48,7 @@ export async function runAgent(options: RunAgentOptions): Promise<void> {
     messages: [{ role: 'user', text: scenario.customerMessage }],
     now: options.now ?? SCENARIO_REFERENCE_DATE,
     chargeId: scenario.chargeId,
+    toolCallCount: 0,
   };
   await runTurns(context);
 }
@@ -65,6 +68,11 @@ async function runTurns(context: RunContext): Promise<void> {
   while (true) {
     if (isStopRequested(context.options.signal)) {
       await appendInterrupted(context.options);
+      return;
+    }
+    const spendCheck = await checkSpendLimits(context.options.spendLimits, stepNumber);
+    if (spendCheck !== 'allowed') {
+      await appendSpendLimitFailure(context.options, spendCheck);
       return;
     }
     const modelCallId = createCallId();
@@ -89,7 +97,7 @@ async function consumeModelTurn(
   while (true) {
     const nextStep = await readModelStep(iterator);
     if (nextStep.kind === 'error') {
-      await appendProviderError(context.options, nextStep.error);
+      await appendTurnFailure(context.options, nextStep.error);
       return 'stop';
     }
     if (nextStep.kind === 'end') {
@@ -108,11 +116,21 @@ async function openModelStream(context: RunContext): Promise<AsyncIterable<Model
     return context.options.modelProvider.streamTurn({
       scenarioId: context.options.scenarioId,
       messages: context.messages,
+      signal: context.options.signal,
     });
   } catch (error) {
-    await appendProviderError(context.options, error);
+    await appendTurnFailure(context.options, error);
     return undefined;
   }
+}
+
+// Stop aborts the in-flight request, so the provider throws. That is a stop, not a failure.
+async function appendTurnFailure(options: RunAgentOptions, error: unknown): Promise<void> {
+  if (isStopRequested(options.signal)) {
+    await appendInterrupted(options);
+    return;
+  }
+  await appendProviderError(options, error);
 }
 
 async function readModelStep(iterator: AsyncIterator<ModelStep>): Promise<ReadStep> {
@@ -137,12 +155,29 @@ async function applyModelStep(
     return 'keep_reading';
   }
   if (modelStep.kind === 'tool_call') {
-    return executeToolCall(context, modelStep);
+    return executeToolCall(context, assignServerCallId(context, modelStep));
   }
   if (modelStep.kind === 'finish') {
     return acceptModelFinish(context.options, modelStep.outcome, modelStep.summary);
   }
+  if (modelStep.kind === 'usage') {
+    await recordModelUsage(context.options.spendLimits, modelStep);
+    return 'keep_reading';
+  }
   return rejectUnknownStep(modelStep);
+}
+
+// Any id the provider sent is dropped here. Events, approvals and refunds use only this id.
+function assignServerCallId(
+  context: RunContext,
+  modelStep: ModelStep & { kind: 'tool_call' },
+): ToolCallStep {
+  context.toolCallCount += 1;
+  return {
+    callId: `call_${context.toolCallCount}`,
+    toolName: modelStep.toolName,
+    arguments: modelStep.arguments,
+  };
 }
 
 function rejectUnknownStep(modelStep: never): never {

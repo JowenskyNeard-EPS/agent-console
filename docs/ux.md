@@ -180,6 +180,7 @@ Developer view:
 | Live closed        | "Live model: closed."                                                  |
 | Rate limited       | "Too many runs. Try again in N seconds."                               |
 | Stream cap reached | "The demo is busy. Try again shortly."                                 |
+| Live run busy      | "A live run is already in progress. Try again when it finishes."       |
 | Stream dropped     | "Connection lost. Reconnecting..." then resumes from the last event.   |
 | Empty trace        | "No events yet. Start a run."                                          |
 | Scenario hint      | "Each scenario is a scripted case."                                    |

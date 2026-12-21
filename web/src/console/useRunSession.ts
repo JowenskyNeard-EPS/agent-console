@@ -9,7 +9,14 @@ import { createHandlers, finishStream, type StreamControls } from './session-str
 const DEFAULT_SCENARIO = 'duplicate_charge';
 
 export type SessionNotice =
-  'not_found' | 'rate_limited' | 'busy' | 'start_failed' | 'stream_failed' | 'stream_error' | null;
+  | 'not_found'
+  | 'rate_limited'
+  | 'live_busy'
+  | 'busy'
+  | 'start_failed'
+  | 'stream_failed'
+  | 'stream_error'
+  | null;
 
 export type RunSession = {
   view: RunViewState;
@@ -182,7 +189,7 @@ async function startSelectedRun(
   if (!result.ok) {
     state.isStartingRef.current = false;
     state.setIsStarting(false);
-    state.setNotice(result.reason === 'busy' ? 'rate_limited' : 'start_failed');
+    state.setNotice(startFailureNotice(result.reason));
     return;
   }
   state.setEvents(() => []);
@@ -238,4 +245,14 @@ function selectedScenario(
     return chosenScenarioId;
   }
   return scenarioId;
+}
+
+function startFailureNotice(reason: 'busy' | 'live_busy' | 'failed'): SessionNotice {
+  if (reason === 'busy') {
+    return 'rate_limited';
+  }
+  if (reason === 'live_busy') {
+    return 'live_busy';
+  }
+  return 'start_failed';
 }
