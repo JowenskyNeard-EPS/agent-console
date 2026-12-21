@@ -130,7 +130,56 @@ describe('Live model control', () => {
     act(() => {
       vi.advanceTimersByTime(1000);
     });
-    expect(screen.getByText('Live model: closed.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Live model: closed on its own. Runs you start now use the scripted agent.'),
+    ).toBeInTheDocument();
+  });
+
+  it('says live closed on its own and keeps focus when Close leaves the page', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const client = createLiveClient({
+      initial: { ok: true, status: { status: 'open', closesInSeconds: 2 } },
+    });
+    render(<LiveHarness client={client} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    screen.getByRole('button', { name: 'Close live model' }).focus();
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+
+    const status = screen.getByText(
+      'Live model: closed on its own. Runs you start now use the scripted agent.',
+    );
+    expect(status).toHaveFocus();
+  });
+
+  it('asks the server again when the tab comes back, and shows closed if it closed', async () => {
+    const statuses: LiveStatusResult[] = [
+      { ok: true, status: { status: 'open', closesInSeconds: 900 } },
+      CLOSED,
+    ];
+    const client: LiveClient = {
+      ...createLiveClient({}),
+      readStatus: () => Promise.resolve(statuses.shift() ?? CLOSED),
+    };
+    render(<LiveHarness client={client} />);
+    expect(
+      await screen.findByText('Live model: open in this browser. Closes in 15m 00s.'),
+    ).toBeInTheDocument();
+
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await Promise.resolve();
+    });
+
+    expect(
+      await screen.findByText(
+        'Live model: closed on its own. Runs you start now use the scripted agent.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('formats time left like the trace does', () => {
@@ -152,6 +201,50 @@ describe('Console banner', () => {
     render(<Console client={idleRunClient} liveClient={createLiveClient({})} />);
 
     expect(await screen.findByText('Live model: closed.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Demo mode: scripted agent. No AI service is called. No real refunds.'),
+    ).toBeInTheDocument();
+  });
+
+  it('asks for the live status again when a run starts', async () => {
+    const statusReads: string[] = [];
+    const liveClient: LiveClient = {
+      ...createLiveClient({}),
+      readStatus: () => {
+        statusReads.push('read');
+        return Promise.resolve(CLOSED);
+      },
+    };
+    render(<Console client={idleRunClient} liveClient={liveClient} />);
+    await screen.findByText('Live model: closed.');
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+      await Promise.resolve();
+    });
+
+    expect(statusReads).toHaveLength(2);
+  });
+
+  it('announces in the one live region when live closes on its own', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const liveClient = createLiveClient({
+      initial: { ok: true, status: { status: 'open', closesInSeconds: 1 } },
+    });
+    const { container } = render(<Console client={idleRunClient} liveClient={liveClient} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+
+    const liveRegions = container.querySelectorAll('[aria-live]');
+    expect(liveRegions).toHaveLength(1);
+    expect(liveRegions[0]?.textContent).toBe(
+      'The live model closed on its own. Runs you start now use the scripted agent.',
+    );
     expect(
       screen.getByText('Demo mode: scripted agent. No AI service is called. No real refunds.'),
     ).toBeInTheDocument();

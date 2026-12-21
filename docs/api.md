@@ -136,7 +136,7 @@ Off by default. The public demo runs the scripted provider. The server reads the
 | `LIVE_MAX_OUTPUT_TOKENS`  | Output token cap sent on every model call.                   |
 | `LIVE_MAX_STEPS`          | Most model calls in one run.                                 |
 | `LIVE_DAILY_TOKEN_BUDGET` | Most input plus output tokens per UTC day, across all runs.  |
-| `LIVE_PASSCODE`           | Opens the live model. At least 12 characters. Required.      |
+| `LIVE_PASSCODE`           | Opens the live model. 12 to 200 characters. Required.        |
 | `LIVE_WINDOW_MINUTES`     | How long the live model stays open. 1 to 60, default 15.     |
 
 With `live`, a missing or invalid value stops startup with a message that names the value, never its content.
@@ -168,6 +168,7 @@ Live is closed by default. With `MODEL_PROVIDER=scripted` it can never open, and
 - The window closes at its end, on `DELETE /api/live/session` from the session's browser, or when the server restarts. Closing stops a live run still going: it ends with `run_interrupted` and `reason: "live_window_closed"`, a pending approval is voided, and no refund runs.
 - A live run keeps every live cap: one live run at a time (`live_busy`), `LIVE_MAX_STEPS`, `LIVE_MAX_OUTPUT_TOKENS` and `LIVE_DAILY_TOKEN_BUDGET`.
 - The passcode is compared in constant time. The passcode, the token and the API key never appear in events, the database, error bodies, log lines or startup messages.
+- The cookie is marked `Secure`. When running locally over `http://127.0.0.1`, Chrome and Firefox keep it, but Safari (WebKit) may drop it, so the live model would not stay open there. Use Chrome or Firefox to try live locally.
 - Wrong passcodes are limited per visitor: 3 a minute and 10 an hour. A correct passcode does not count. While limited, even the correct passcode is refused with `rate_limited`.
 
 ### GET /api/live

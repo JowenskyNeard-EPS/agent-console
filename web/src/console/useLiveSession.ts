@@ -15,38 +15,56 @@ export type LiveSession = {
   secondsLeft: number;
   error: LiveError;
   isSubmitting: boolean;
+  // True after the window ended, or the server closed it, without this page pressing Close.
+  hasClosedOnItsOwn: boolean;
   // Resolves true when the live model opened.
   openLive: (passcode: string) => Promise<boolean>;
   // Resolves true when the live model closed.
   closeLive: () => Promise<boolean>;
+  // Asks the server again, so the page never shows open after the server has closed.
+  refreshStatus: () => Promise<void>;
 };
 
-// The server decides. The countdown only mirrors the seconds it reported, so a page left open
-// shows closed at the same moment the server closes the window.
+type LiveState = {
+  closesAtMs: number | null;
+  setClosesAtMs: (closesAtMs: number | null) => void;
+  setNowMs: (nowMs: number) => void;
+  setHasClosedOnItsOwn: (hasClosed: boolean) => void;
+};
+
+// The server decides. The countdown only mirrors the seconds it reported, and the page asks
+// again when the tab comes back into view or a run starts.
 export function useLiveSession(client: LiveClient): LiveSession {
   const [closesAtMs, setClosesAtMs] = useState<number | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [error, setError] = useState<LiveError>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [hasClosedOnItsOwn, setHasClosedOnItsOwn] = useState(false);
   const applyStatus = useCallback((status: LiveStatus): void => {
     const currentMs = Date.now();
     setNowMs(currentMs);
     setClosesAtMs(status.status === 'open' ? currentMs + status.closesInSeconds * 1000 : null);
   }, []);
+  const liveState: LiveState = { closesAtMs, setClosesAtMs, setNowMs, setHasClosedOnItsOwn };
   useInitialStatus(client, applyStatus);
-  useCountdownTick(closesAtMs, setNowMs);
+  useCountdownTick(liveState);
+  const refreshStatus = useRefreshStatus(client, closesAtMs, applyStatus, setHasClosedOnItsOwn);
+  useRefreshOnVisible(refreshStatus);
   const secondsLeft = closesAtMs === null ? 0 : Math.max(0, Math.ceil((closesAtMs - nowMs) / 1000));
   return {
     isOpen: secondsLeft > 0,
     secondsLeft,
     error,
     isSubmitting,
+    hasClosedOnItsOwn,
+    refreshStatus,
     openLive: async (passcode) => {
       setIsSubmitting(true);
       const result = await client.open(passcode);
       setIsSubmitting(false);
       if (result.ok) {
         setError(null);
+        setHasClosedOnItsOwn(false);
         applyStatus(result.status);
         return true;
       }
@@ -62,10 +80,43 @@ export function useLiveSession(client: LiveClient): LiveSession {
         return false;
       }
       setError(null);
+      setHasClosedOnItsOwn(false);
       applyStatus(result.status);
       return true;
     },
   };
+}
+
+function useRefreshStatus(
+  client: LiveClient,
+  closesAtMs: number | null,
+  applyStatus: (status: LiveStatus) => void,
+  setHasClosedOnItsOwn: (hasClosed: boolean) => void,
+): () => Promise<void> {
+  return useCallback(async () => {
+    const result = await client.readStatus();
+    if (!result.ok) {
+      return;
+    }
+    if (closesAtMs !== null && result.status.status === 'closed') {
+      setHasClosedOnItsOwn(true);
+    }
+    applyStatus(result.status);
+  }, [client, closesAtMs, applyStatus, setHasClosedOnItsOwn]);
+}
+
+function useRefreshOnVisible(refreshStatus: () => Promise<void>): void {
+  useEffect(() => {
+    const handleVisibility = (): void => {
+      if (document.visibilityState === 'visible') {
+        void refreshStatus();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [refreshStatus]);
 }
 
 function useInitialStatus(client: LiveClient, applyStatus: (status: LiveStatus) => void): void {
@@ -82,18 +133,24 @@ function useInitialStatus(client: LiveClient, applyStatus: (status: LiveStatus) 
   }, [client, applyStatus]);
 }
 
-function useCountdownTick(closesAtMs: number | null, setNowMs: (nowMs: number) => void): void {
+function useCountdownTick(liveState: LiveState): void {
+  const { closesAtMs, setClosesAtMs, setNowMs, setHasClosedOnItsOwn } = liveState;
   useEffect(() => {
     if (closesAtMs === null) {
       return undefined;
     }
     const timer = setInterval(() => {
-      setNowMs(Date.now());
+      const currentMs = Date.now();
+      setNowMs(currentMs);
+      if (currentMs >= closesAtMs) {
+        setClosesAtMs(null);
+        setHasClosedOnItsOwn(true);
+      }
     }, TICK_MS);
     return () => {
       clearInterval(timer);
     };
-  }, [closesAtMs, setNowMs]);
+  }, [closesAtMs, setClosesAtMs, setNowMs, setHasClosedOnItsOwn]);
 }
 
 function openErrorFor(

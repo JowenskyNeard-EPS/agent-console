@@ -59,6 +59,17 @@ describe('provider config', () => {
     expect(error.message).not.toContain('short-pass1');
   });
 
+  it('fails live startup on a passcode longer than the field accepts', () => {
+    const tooLong = 'p'.repeat(201);
+    const error = readConfigError({ ...completeLiveEnv, LIVE_PASSCODE: tooLong });
+
+    expect(error.message).toContain('LIVE_PASSCODE');
+    expect(error.message).not.toContain(tooLong);
+    expect(
+      readProviderConfig({ ...completeLiveEnv, LIVE_PASSCODE: 'p'.repeat(200) }),
+    ).toMatchObject({ passcode: 'p'.repeat(200) });
+  });
+
   it('never repeats the passcode when another live value is missing', () => {
     const error = readConfigError({ ...completeLiveEnv, LIVE_MODEL: undefined });
 

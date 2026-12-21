@@ -1,3 +1,4 @@
+import { MAX_PASSCODE_LENGTH } from '@console/shared';
 import { z } from 'zod';
 
 export type LiveProviderConfig = {
@@ -48,8 +49,9 @@ const liveEnvironmentSchema = z.object({
   LIVE_MAX_OUTPUT_TOKENS: positiveLimitSchema,
   LIVE_MAX_STEPS: positiveLimitSchema,
   LIVE_DAILY_TOKEN_BUDGET: positiveLimitSchema,
-  // Not trimmed: the passcode is compared exactly as it was set.
-  LIVE_PASSCODE: z.string().min(MIN_PASSCODE_LENGTH),
+  // Not trimmed: the passcode is compared exactly as it was set. The upper limit is the same
+  // one the passcode route and field accept, so a valid passcode can always be entered.
+  LIVE_PASSCODE: z.string().min(MIN_PASSCODE_LENGTH).max(MAX_PASSCODE_LENGTH),
   LIVE_WINDOW_MINUTES: z.coerce
     .number()
     .int()

@@ -3,6 +3,10 @@ import type { LiveError } from './useLiveSession.js';
 export const LIVE_BANNER = 'Live mode: runs you start call a real AI model. No real refunds.';
 export const LIVE_HEADING = 'Live model';
 export const LIVE_CLOSED_TEXT = 'Live model: closed.';
+export const LIVE_ENDED_ANNOUNCEMENT =
+  'The live model closed on its own. Runs you start now use the scripted agent.';
+export const LIVE_ENDED_TEXT =
+  'Live model: closed on its own. Runs you start now use the scripted agent.';
 export const LIVE_PASSCODE_LABEL = 'Live passcode';
 export const LIVE_PASSCODE_HELP =
   'Opens the live model for this browser only. It closes on its own.';

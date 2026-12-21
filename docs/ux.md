@@ -95,7 +95,9 @@ Live model control: a small section with the h3 "Live model", under the start no
 - Open: "Live model: open in this browser. Closes in 14m 32s." (counts down each second from the seconds the server reported), the helper "Runs you start now call a real AI model. Closing stops a live run.", and the button "Close live model".
 - While open, the header banner reads "Live mode: runs you start call a real AI model. No real refunds." instead of the demo banner. Runs started from this browser are live; every other visitor stays scripted.
 - Errors show under the field (focus moves to the error): a wrong passcode "Not allowed: that passcode is not right."; too many tries "Too many tries. Try again in N seconds." (N from the response, "1 second" when N is 1); any other failure "The live model could not be opened. Try again." or "The live model could not be closed. Try again."
-- After opening or closing, focus moves to the new status line. These changes are not announced: the run area's live region stays the only one.
+- Closed on its own: when the window ends, or the server closed it (a restart, or another browser entered the passcode), the status reads "Live model: closed on its own. Runs you start now use the scripted agent." The page asks the server again when the tab comes back into view and when a run starts, so it never shows open after the server closed.
+- After opening or closing, focus moves to the new status line. If focus was on "Close live model" when the window closed on its own, it moves to the status line too.
+- The app's one live region announces "The live model closed on its own. Runs you start now use the scripted agent." when that happens while no run is going. A run the window stopped says "Run stopped: the live window closed." instead. Opening and closing by hand are not announced; focus carries them.
 - On a scripted server the control looks the same and every passcode is wrong, so it never shows whether live exists.
 
 ## 4. States

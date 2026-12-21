@@ -11,6 +11,7 @@ import { Button } from '../components/Button.js';
 import {
   LIVE_CLOSE_LABEL,
   LIVE_CLOSED_TEXT,
+  LIVE_ENDED_TEXT,
   LIVE_HEADING,
   LIVE_OPEN_HELP,
   LIVE_OPEN_LABEL,
@@ -35,6 +36,7 @@ export function LiveControl({ live }: { live: LiveSession }): ReactElement {
   const [passcode, setPasscode] = useState('');
   const statusRef = useRef<HTMLParagraphElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
+  const closeButtonFocus = useCloseButtonFocus(live.hasClosedOnItsOwn, statusRef);
   const [focusRequest, setFocusRequest] = useState<FocusRequest>({ target: null, count: 0 });
   useEffect(() => {
     if (focusRequest.target === 'status') {
@@ -61,7 +63,12 @@ export function LiveControl({ live }: { live: LiveSession }): ReactElement {
     <section className="live-control stack" aria-labelledby={HEADING_ID}>
       <h3 id={HEADING_ID}>{LIVE_HEADING}</h3>
       {live.isOpen ? (
-        <OpenView live={live} statusRef={statusRef} onClose={closeLive} />
+        <OpenView
+          live={live}
+          statusRef={statusRef}
+          onClose={closeLive}
+          onCloseFocus={closeButtonFocus}
+        />
       ) : (
         <ClosedView
           live={live}
@@ -77,14 +84,34 @@ export function LiveControl({ live }: { live: LiveSession }): ReactElement {
   );
 }
 
+// The Close button leaves the page when the window ends on its own. If it had focus, focus
+// moves to the new status line instead of dropping to the page.
+function useCloseButtonFocus(
+  hasClosedOnItsOwn: boolean,
+  statusRef: RefObject<HTMLParagraphElement | null>,
+): (hasFocus: boolean) => void {
+  const hadFocus = useRef(false);
+  useEffect(() => {
+    if (hasClosedOnItsOwn && hadFocus.current) {
+      hadFocus.current = false;
+      statusRef.current?.focus();
+    }
+  }, [hasClosedOnItsOwn, statusRef]);
+  return (hasFocus) => {
+    hadFocus.current = hasFocus;
+  };
+}
+
 function OpenView({
   live,
   statusRef,
   onClose,
+  onCloseFocus,
 }: {
   live: LiveSession;
   statusRef: RefObject<HTMLParagraphElement | null>;
   onClose: () => Promise<void>;
+  onCloseFocus: (hasFocus: boolean) => void;
 }): ReactElement {
   return (
     <>
@@ -92,7 +119,7 @@ function OpenView({
         {liveOpenText(live.secondsLeft)}
       </p>
       <p className="muted">{LIVE_OPEN_HELP}</p>
-      <div>
+      <div onFocus={() => onCloseFocus(true)} onBlur={() => onCloseFocus(false)}>
         <Button
           variant="secondary"
           disabled={live.isSubmitting}
@@ -134,7 +161,7 @@ function ClosedView({
   return (
     <>
       <p ref={statusRef} tabIndex={-1}>
-        {LIVE_CLOSED_TEXT}
+        {live.hasClosedOnItsOwn ? LIVE_ENDED_TEXT : LIVE_CLOSED_TEXT}
       </p>
       <form className="stack" onSubmit={submit}>
         <label className="text-field" htmlFor={FIELD_ID}>

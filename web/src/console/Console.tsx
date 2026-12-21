@@ -12,14 +12,16 @@ import {
   refundStatusText,
   runFailureText,
   stoppedText,
+  isStoppedByLiveWindow,
 } from '../state/run-copy.js';
+import { isActiveRunState } from '../state/run-state.js';
 import { decisionSummaryText } from '../state/approval-copy.js';
 import { buildToolRows } from '../state/tool-rows.js';
 import { buildTraceRows } from '../state/trace-rows.js';
 import { chargeFacts } from './charge-facts.js';
 import { Inspector } from './Inspector.js';
 import { DEMO_BANNER } from './labels.js';
-import { LIVE_BANNER } from './live-copy.js';
+import { LIVE_BANNER, LIVE_ENDED_ANNOUNCEMENT } from './live-copy.js';
 import { MainColumn } from './MainColumn.js';
 import { MobileTabs } from './MobileTabs.js';
 import { useFocusOnState, type MobileTab } from './useFocusOnState.js';
@@ -104,7 +106,7 @@ function ConsoleFrame({ screen }: { screen: ConsoleScreen }): ReactElement {
       </a>
       <ConsoleHeader state={screen.session.view.state} isLiveOpen={screen.live.isOpen} />
       <div className="visually-hidden" aria-live="polite" aria-atomic="true">
-        {announcementFor(screen.session.view.state, screen.session.events)}
+        {liveRegionText(screen.session, screen.live)}
       </div>
       <ConsoleNavigation screen={screen} />
       <ConsoleColumns screen={screen} />
@@ -187,7 +189,7 @@ function RunMain({ screen }: { screen: ConsoleScreen }): ReactElement {
       onDecide={session.decideApproval}
       onSelect={session.selectScenario}
       onPrimary={() => {
-        runPrimary(session);
+        runPrimary(session, screen.live);
       }}
       onChooseScenario={session.chooseScenario}
     />
@@ -208,17 +210,31 @@ function RunInspector({ screen }: { screen: ConsoleScreen }): ReactElement {
   );
 }
 
-function runPrimary(session: RunSession): void {
+// Starting a run asks the server for the live status again, so the banner never says live
+// while the server has closed the window.
+function runPrimary(session: RunSession, live: LiveSession): void {
   const state = session.view.state;
   if (state === 'thinking' || state === 'streaming' || state === 'awaiting_approval') {
     void session.stopActiveRun();
     return;
   }
+  void live.refreshStatus();
   if (state === 'interrupted' || state === 'error') {
     void session.beginRun(session.runId);
     return;
   }
   void session.beginRun(null);
+}
+
+// The one live region. When live closes on its own while no run is going, it says so; a run
+// the window stopped already says why in its own announcement.
+function liveRegionText(session: RunSession, live: LiveSession): string {
+  const state = session.view.state;
+  const runText = announcementFor(state, session.events);
+  if (!live.hasClosedOnItsOwn || isActiveRunState(state) || isStoppedByLiveWindow(session.events)) {
+    return runText;
+  }
+  return LIVE_ENDED_ANNOUNCEMENT;
 }
 
 function inspectorSelection(
