@@ -102,6 +102,7 @@ describe('run client', () => {
       [422, 'amount_not_allowed'],
       [409, 'not_pending'],
       [404, 'not_found'],
+      [403, 'live_session_required'],
       [500, 'failed'],
     ];
     for (const [status, reason] of expectations) {

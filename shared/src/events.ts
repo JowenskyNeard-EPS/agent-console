@@ -95,7 +95,8 @@ const approvalDecidedBodyFields = {
 
 const runInterruptedBodyFields = {
   type: z.literal('run_interrupted'),
-  reason: z.enum(['user_stop', 'server_restart']),
+  // live_window_closed: the live window ended while the run was going, so the server stopped it.
+  reason: z.enum(['user_stop', 'server_restart', 'live_window_closed']),
 };
 
 const runFailedBodyFields = {

@@ -13,6 +13,7 @@ import {
   type FakeAnthropic,
   type FakeReply,
 } from './test-helpers/fake-anthropic-fetch.js';
+import { SECRET_TEST_PASSCODE, openLiveSession } from './test-helpers/live-session.js';
 
 // startServer reads only the environment, so the fake fetch is slipped in where the model setup is
 // built. Everything else, including how server.ts hands the setup to the app, runs as in production.
@@ -38,6 +39,7 @@ const liveEnv: NodeJS.ProcessEnv = {
   LIVE_MAX_OUTPUT_TOKENS: '256',
   LIVE_MAX_STEPS: '2',
   LIVE_DAILY_TOKEN_BUDGET: '100000',
+  LIVE_PASSCODE: SECRET_TEST_PASSCODE,
   PORT: '0',
   HOST: '127.0.0.1',
   SCRIPT_STEP_DELAY_MS: '0',
@@ -122,10 +124,13 @@ function lookupReply(inputTokens: number): FakeReply {
   });
 }
 
-function startRun(app: FastifyInstance): Promise<LightMyRequestResponse> {
+// Opens the live window first: without it every run is scripted.
+async function startRun(app: FastifyInstance): Promise<LightMyRequestResponse> {
+  const cookie = await openLiveSession(app);
   return app.inject({
     method: 'POST',
     url: '/api/runs',
+    headers: { cookie },
     payload: { scenarioId: 'duplicate_charge' },
   });
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SECRET_TEST_KEY } from './test-helpers/fake-anthropic-fetch.js';
+import { SECRET_TEST_PASSCODE } from './test-helpers/live-session.js';
 import { ProviderConfigError, readProviderConfig } from './provider-config.js';
 
 const completeLiveEnv: NodeJS.ProcessEnv = {
@@ -9,6 +10,7 @@ const completeLiveEnv: NodeJS.ProcessEnv = {
   LIVE_MAX_OUTPUT_TOKENS: '1024',
   LIVE_MAX_STEPS: '8',
   LIVE_DAILY_TOKEN_BUDGET: '200000',
+  LIVE_PASSCODE: SECRET_TEST_PASSCODE,
 };
 
 describe('provider config', () => {
@@ -30,7 +32,39 @@ describe('provider config', () => {
       maxOutputTokens: 1024,
       maxSteps: 8,
       dailyTokenBudget: 200000,
+      passcode: SECRET_TEST_PASSCODE,
+      windowMinutes: 15,
     });
+  });
+
+  it('reads LIVE_WINDOW_MINUTES and defaults it to 15 when blank', () => {
+    expect(readProviderConfig({ ...completeLiveEnv, LIVE_WINDOW_MINUTES: '30' })).toMatchObject({
+      windowMinutes: 30,
+    });
+    expect(readProviderConfig({ ...completeLiveEnv, LIVE_WINDOW_MINUTES: ' ' })).toMatchObject({
+      windowMinutes: 15,
+    });
+  });
+
+  it.each(['0', '61', '2.5', 'soon'])('fails live startup on a window of "%s"', (badWindow) => {
+    const error = readConfigError({ ...completeLiveEnv, LIVE_WINDOW_MINUTES: badWindow });
+
+    expect(error.message).toContain('LIVE_WINDOW_MINUTES');
+  });
+
+  it('fails live startup on a passcode shorter than 12 characters and never repeats it', () => {
+    const error = readConfigError({ ...completeLiveEnv, LIVE_PASSCODE: 'short-pass1' });
+
+    expect(error.message).toContain('LIVE_PASSCODE');
+    expect(error.message).not.toContain('short-pass1');
+  });
+
+  it('never repeats the passcode when another live value is missing', () => {
+    const error = readConfigError({ ...completeLiveEnv, LIVE_MODEL: undefined });
+
+    expect(error.message).not.toContain(SECRET_TEST_PASSCODE);
+    expect(String(error.stack)).not.toContain(SECRET_TEST_PASSCODE);
+    expect(JSON.stringify(error)).not.toContain(SECRET_TEST_PASSCODE);
   });
 
   it.each([
@@ -39,6 +73,7 @@ describe('provider config', () => {
     'LIVE_MAX_OUTPUT_TOKENS',
     'LIVE_MAX_STEPS',
     'LIVE_DAILY_TOKEN_BUDGET',
+    'LIVE_PASSCODE',
   ])('fails live startup when %s is missing', (variableName) => {
     const env = { ...completeLiveEnv, [variableName]: undefined };
     const error = readConfigError(env);

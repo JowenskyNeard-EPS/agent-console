@@ -6,6 +6,7 @@ import type { RunUiState } from '../state/run-state.js';
 import type { ToolRowView } from '../state/tool-rows.js';
 import type { ApprovalRequestEvent, DecideApproval } from './ApprovalCard.js';
 import { CaseCard } from './CaseCard.js';
+import { LiveControl } from './LiveControl.js';
 import {
   CHOOSE_SCENARIO,
   DEMO_BUSY_TEXT,
@@ -16,12 +17,14 @@ import {
   rateLimitText,
 } from './labels.js';
 import { RunArea } from './RunArea.js';
+import type { LiveSession } from './useLiveSession.js';
 import type { SessionNotice } from './useRunSession.js';
 import { Button } from '../components/Button.js';
 
 type MainColumnProps = {
   hidden: boolean;
   notice: SessionNotice;
+  live: LiveSession;
   scenarioId: string;
   isLocked: boolean;
   state: RunUiState;
@@ -33,6 +36,7 @@ type MainColumnProps = {
   outcomeText: string | null;
   failureText: string | null;
   refundText: string;
+  stoppedText: string;
   approvalCancelled: boolean;
   approval: ApprovalRequestEvent | null;
   decisionText: string | null;
@@ -77,6 +81,7 @@ function RunColumn(props: MainColumnProps): ReactElement {
           onPrimary={props.onPrimary}
         />
         <StartNotice notice={props.notice} />
+        <LiveControl live={props.live} />
       </Card>
       <Card title="Run">
         <RunArea
@@ -87,6 +92,7 @@ function RunColumn(props: MainColumnProps): ReactElement {
           outcomeText={props.outcomeText}
           failureText={props.failureText}
           refundText={props.refundText}
+          stoppedText={props.stoppedText}
           approvalCancelled={props.approvalCancelled}
           approval={props.approval}
           decisionText={props.decisionText}

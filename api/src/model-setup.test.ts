@@ -10,6 +10,7 @@ import {
   createFakeAnthropicFetch,
   messageReply,
 } from './test-helpers/fake-anthropic-fetch.js';
+import { SECRET_TEST_PASSCODE } from './test-helpers/live-session.js';
 
 // Odd numbers on purpose, so a value that was scaled, swapped or defaulted cannot match by chance.
 const liveConfig: LiveProviderConfig = {
@@ -19,6 +20,8 @@ const liveConfig: LiveProviderConfig = {
   maxOutputTokens: 257,
   maxSteps: 3,
   dailyTokenBudget: 1009,
+  passcode: SECRET_TEST_PASSCODE,
+  windowMinutes: 7,
 };
 
 describe('model setup', () => {
@@ -42,13 +45,22 @@ describe('model setup', () => {
       stepDelayMs: 0,
     });
 
-    expect(modelSetup.spendLimits).toBeUndefined();
+    expect(modelSetup.live).toBeUndefined();
+    expect(modelSetup.modelProvider.providerName).toBe('scripted');
+  });
+
+  it('keeps visitors on the scripted provider and sets the window from LIVE_WINDOW_MINUTES', () => {
+    modelSetup = buildLiveSetup(directoryPath);
+
+    expect(modelSetup.modelProvider.providerName).toBe('scripted');
+    expect(modelSetup.live?.windowMs).toBe(7 * 60_000);
+    expect(modelSetup.live?.passcode).toBe(SECRET_TEST_PASSCODE);
   });
 
   it('sets the step cap to exactly LIVE_MAX_STEPS', () => {
     modelSetup = buildLiveSetup(directoryPath);
 
-    expect(modelSetup.spendLimits?.maxModelCalls).toBe(liveConfig.maxSteps);
+    expect(modelSetup.live?.spendLimits?.maxModelCalls).toBe(liveConfig.maxSteps);
   });
 
   it('sends exactly LIVE_MAX_OUTPUT_TOKENS as the output cap', async () => {
@@ -64,7 +76,7 @@ describe('model setup', () => {
 
   it('closes the daily budget at exactly LIVE_DAILY_TOKEN_BUDGET tokens', async () => {
     modelSetup = buildLiveSetup(directoryPath);
-    const dailyBudget = modelSetup.spendLimits?.dailyBudget;
+    const dailyBudget = modelSetup.live?.spendLimits?.dailyBudget;
     if (dailyBudget === undefined) {
       throw new Error('The live setup has no daily budget');
     }
@@ -88,8 +100,12 @@ function buildLiveSetup(directoryPath: string, fakeFetch?: typeof fetch): ModelS
 }
 
 async function collectSteps(modelSetup: ModelSetup): Promise<ModelStep[]> {
+  const liveProvider = modelSetup.live?.modelProvider;
+  if (liveProvider === undefined) {
+    throw new Error('The live setup has no live provider');
+  }
   const steps: ModelStep[] = [];
-  for await (const step of modelSetup.modelProvider.streamTurn({
+  for await (const step of liveProvider.streamTurn({
     scenarioId: 'duplicate_charge',
     messages: [{ role: 'user', text: 'I was charged twice for ch_1042.' }],
   })) {

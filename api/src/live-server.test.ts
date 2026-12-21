@@ -13,6 +13,7 @@ import { createModelSetup, type ModelSetup } from './model-setup.js';
 import { readProviderConfig } from './provider-config.js';
 import { startServer } from './server.js';
 import { SECRET_TEST_KEY, createFakeAnthropicFetch } from './test-helpers/fake-anthropic-fetch.js';
+import { SECRET_TEST_PASSCODE, openLiveSession } from './test-helpers/live-session.js';
 
 const liveEnv: NodeJS.ProcessEnv = {
   MODEL_PROVIDER: 'live',
@@ -21,6 +22,7 @@ const liveEnv: NodeJS.ProcessEnv = {
   LIVE_MAX_OUTPUT_TOKENS: '256',
   LIVE_MAX_STEPS: '4',
   LIVE_DAILY_TOKEN_BUDGET: '100000',
+  LIVE_PASSCODE: SECRET_TEST_PASSCODE,
 };
 
 describe('server startup with a model provider', () => {
@@ -78,6 +80,8 @@ describe('server startup with a model provider', () => {
     expect(String(error)).not.toContain(SECRET_TEST_KEY);
     expect(error instanceof Error ? String(error.stack) : '').not.toContain(SECRET_TEST_KEY);
     expect(printed.join('')).not.toContain(SECRET_TEST_KEY);
+    expect(String(error)).not.toContain(SECRET_TEST_PASSCODE);
+    expect(printed.join('')).not.toContain(SECRET_TEST_PASSCODE);
     expect(existsSync(databasePath)).toBe(false);
   });
 });
@@ -88,6 +92,7 @@ describe('live app', () => {
   let modelSetup: ModelSetup;
   let app: FastifyInstance;
   let logLines: string[];
+  let sessionCookie: string;
 
   beforeEach(async () => {
     directoryPath = await mkdtemp(path.join(tmpdir(), 'agent-console-live-app-'));
@@ -109,9 +114,10 @@ describe('live app', () => {
       logger: { level: 'info', stream: lineCollector(logLines) },
       eventStore: store,
       modelProvider: modelSetup.modelProvider,
-      spendLimits: modelSetup.spendLimits,
+      live: modelSetup.live,
     });
     await app.ready();
+    sessionCookie = await openLiveSession(app);
   });
 
   afterEach(async () => {
@@ -121,8 +127,8 @@ describe('live app', () => {
   });
 
   it('allows one live run at a time and answers a second with live_busy', async () => {
-    const first = await startRun(app);
-    const second = await startRun(app);
+    const first = await startRun(app, sessionCookie);
+    const second = await startRun(app, sessionCookie);
 
     expect(first.statusCode).toBe(201);
     expect(second.statusCode).toBe(429);
@@ -135,13 +141,13 @@ describe('live app', () => {
   });
 
   it('keeps the key out of events, error bodies and log lines when the API fails', async () => {
-    const first = await startRun(app);
+    const first = await startRun(app, sessionCookie);
     const firstRunId = String(first.json<{ runId: string }>().runId);
-    const busy = await startRun(app);
+    const busy = await startRun(app, sessionCookie);
     await app.inject({ method: 'POST', url: `/api/runs/${firstRunId}/stop` });
     await waitForTerminal(store, firstRunId);
 
-    const failing = await startRun(app);
+    const failing = await startRun(app, sessionCookie);
     const failingRunId = String(failing.json<{ runId: string }>().runId);
     const events = await waitForTerminal(store, failingRunId);
 
@@ -151,13 +157,15 @@ describe('live app', () => {
     expect(logLines.some((line) => line.includes('LiveProviderError'))).toBe(true);
     expect(logLines.join('\n')).not.toContain(SECRET_TEST_KEY);
     expect(logLines.join('\n')).not.toContain('upstream saw');
+    expect(logLines.join('\n')).not.toContain(SECRET_TEST_PASSCODE);
   });
 });
 
-function startRun(app: FastifyInstance): Promise<LightMyRequestResponse> {
+function startRun(app: FastifyInstance, cookie: string): Promise<LightMyRequestResponse> {
   return app.inject({
     method: 'POST',
     url: '/api/runs',
+    headers: { cookie },
     payload: { scenarioId: 'duplicate_charge' },
   });
 }

@@ -12,6 +12,8 @@ Change: trace rows get plain-word summaries, time since the run started, step gr
 
 Change: demo limits add start notices for rate_limited, with the server's wait in seconds, and visitor_busy (section 9).
 
+Change: the live model control in the Case card (section 3), the live banner, a live approval refused for another browser (section 6), and a run stopped because the live window closed (sections 4 and 7).
+
 ## Contents
 
 1. Principles
@@ -87,6 +89,15 @@ Shown in the idle state, above the Run button. A native select, keyboard friendl
 - Demo mode: pick from the five only. No free text, no custom charge ids.
 - The selection persists only in the page (not stored). A reload with `?run=<runId>` restores the run's scenario (section 8).
 
+Live model control: a small section with the h3 "Live model", under the start notices in the Case card.
+
+- Closed: "Live model: closed.", a password field labelled "Live passcode" with the helper "Opens the live model for this browser only. It closes on its own.", and the button "Open live model" (disabled while the field is empty). Enter in the field submits. The field is cleared after every try.
+- Open: "Live model: open in this browser. Closes in 14m 32s." (counts down each second from the seconds the server reported), the helper "Runs you start now call a real AI model. Closing stops a live run.", and the button "Close live model".
+- While open, the header banner reads "Live mode: runs you start call a real AI model. No real refunds." instead of the demo banner. Runs started from this browser are live; every other visitor stays scripted.
+- Errors show under the field (focus moves to the error): a wrong passcode "Not allowed: that passcode is not right."; too many tries "Too many tries. Try again in N seconds." (N from the response, "1 second" when N is 1); any other failure "The live model could not be opened. Try again." or "The live model could not be closed. Try again."
+- After opening or closing, focus moves to the new status line. These changes are not announced: the run area's live region stays the only one.
+- On a scripted server the control looks the same and every passcode is wrong, so it never shows whether live exists.
+
 ## 4. States
 
 The status pill shows an icon and text. Color is never the only signal. The primary action slot holds one button at a time; its position never changes.
@@ -98,7 +109,7 @@ The status pill shows an icon and text. Color is never the only signal. The prim
 | streaming         | Writing             | Stop         | Agent text appends; tool rows appear     | "Agent is responding." (once, not per token)                                                                                | unchanged                                                                                                                  |
 | awaiting_approval | Needs your decision | Stop         | Approval card (section 6)                | "Approval needed: refund of $X on charge Y." On mobile, if another tab is open, the Run tab badge is "Needs your decision". | Approval card heading. On mobile, if another tab is open, the "Needs your decision" badge (switches to the approval card). |
 | done              | Done                | Run again    | Outcome summary (section 5)              | "Run complete. <outcome>"                                                                                                   | Outcome summary                                                                                                            |
-| interrupted       | Stopped             | Retry        | Partial output kept, plus stop notice    | "Run stopped."                                                                                                              | Retry                                                                                                                      |
+| interrupted       | Stopped             | Retry        | Partial output kept, plus stop notice    | "Run stopped." ("Run stopped: the live window closed." when it did)                                                         | Retry                                                                                                                      |
 | error             | Failed              | Retry        | Error notice with plain cause            | "Run failed. <cause>"                                                                                                       | Error notice                                                                                                               |
 
 Rules:
@@ -145,6 +156,7 @@ Rules:
   - Edited text is not dollars and cents: "Not allowed: enter an amount in dollars and cents, like 30.00."
   - Approval no longer open (409): "Not allowed: this approval is no longer open." The decision buttons stay disabled after it.
   - Run not found (404): "This run was not found."
+  - Live run decided from another browser (403): "Not allowed: only the browser that opened the live model can decide this approval."
   - Network or other failure: "The decision could not be sent. Try again."
 - Field labels: "Refund amount in dollars" (prefilled with the proposed amount) and "Reason (optional)" with the helper "Up to 200 characters." An empty reason is sent as none.
 - Edit amount and Reject are toggle buttons with aria-expanded. Opening one moves focus to its field; pressing it again closes it. Cancel and Escape close it and return focus to its button.
@@ -171,7 +183,7 @@ Trace (flat list, newest at the bottom, ordered by event id; one `<ol>`, no coll
   | `approval_requested` | "Approval requested: $X proposed, $Y maximum"                                                          |
   | `approval_decided`   | "You approved $X", "You changed $X to $Y and approved", or "You rejected the refund"                   |
   | `guard_flagged`      | "Instruction ignored: text in a tool result tried to change the task"                                  |
-  | `run_interrupted`    | "Run stopped"                                                                                          |
+  | `run_interrupted`    | "Run stopped", or "Run stopped: the live window closed"                                                |
   | `run_failed`         | "Run failed: <error code>"                                                                             |
   | `run_completed`      | "Run completed: " plus the outcome line from section 5 (for example "Run completed: No action taken.") |
 
@@ -195,7 +207,7 @@ Developer view:
 - The URL holds `?run=<runId>`, set with history replace (no back-button entries).
 - On load with `?run=<runId>`, the UI replays the run's events from the server and rebuilds state through the reducer. A still-active run continues streaming from the last event id.
 - If the run id is unknown: show a Notice "Run not found" with a "Choose a scenario" button, and clear the param. The button shows the idle state and does not start a run.
-- Anyone holding the link can view the run. In demo mode they can also act on a pending approval. Live mode will bind approval to the passcode session (not built in M1).
+- Anyone holding the link can view the run. On a demo run they can also act on a pending approval. On a live run only the browser holding the live session can decide it.
 - A run that ended while the page was closed shows its final state with no animation.
 
 ## 9. Copy
@@ -204,6 +216,8 @@ Developer view:
 | ------------------ | -------------------------------------------------------------------------------------- |
 | Demo banner        | "Demo mode: scripted agent. No AI service is called. No real refunds."                 |
 | Live closed        | "Live model: closed."                                                                  |
+| Live open          | "Live model: open in this browser. Closes in 14m 32s."                                 |
+| Live banner        | "Live mode: runs you start call a real AI model. No real refunds."                     |
 | Rate limited       | "Too many runs. Try again in N seconds." (N from the response; "1 second" when N is 1) |
 | Visitor busy       | "You already have a run in progress. Stop it or wait for it to finish."                |
 | Demo busy          | "The demo is busy. Try again shortly."                                                 |
@@ -222,7 +236,7 @@ Scenario titles and descriptions: section 3.
 
 ## 10. Keyboard and focus
 
-Tab order: skip link, scenario picker, primary action, run area (tool rows, approval card), inspector tabs, trace or developer content.
+Tab order: skip link, scenario picker, primary action, live passcode field and its button (or Close live model), run area (tool rows, approval card), inspector tabs, trace or developer content.
 
 - Focus moves as shown in the Focus column of section 4. Elements that receive programmatic focus use `tabindex="-1"` and a visible focus ring.
 - After Approve or Reject, focus goes to the summary row.
@@ -247,4 +261,4 @@ Vendor only what this spec uses. Map the names below to the design system's real
 
 ## 13. Not in M1
 
-Dark mode, a theme toggle, a timeline trace view, the 30-second recording, internationalization, authentication UI beyond the live-mode passcode placeholder.
+Dark mode, a theme toggle, a timeline trace view, the 30-second recording, internationalization, authentication UI beyond the live-mode passcode.

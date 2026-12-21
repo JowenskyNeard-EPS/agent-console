@@ -10,10 +10,12 @@ import {
 } from '@console/shared';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { EventStore } from '../events/event-store.js';
+import type { LiveSessionDesk } from '../live/live-session-desk.js';
+import { readSessionToken } from '../live/session-cookie.js';
 import { acquireStartSlot, type StartLimits, type StartSlot } from '../limits/start-limits.js';
 import { readVisitorKey } from '../limits/visitor-key.js';
 import type { ApprovalDesk } from '../runs/approval-desk.js';
-import type { RunRegistry, StartRunResult } from '../runs/run-registry.js';
+import type { RunMode, RunRegistry, StartRunResult } from '../runs/run-registry.js';
 import type { StoredRunWatch } from '../runs/stored-run-watch.js';
 import { readRunId, sendApiError, sendRateLimited } from './api-response.js';
 
@@ -24,6 +26,7 @@ export type RunRouteOptions = {
   maxStoredRuns: number;
   startLimits: StartLimits;
   storedRunWatch: StoredRunWatch;
+  liveSessions: LiveSessionDesk;
 };
 
 export function registerRunRoutes(routes: FastifyInstance, options: RunRouteOptions): void {
@@ -61,7 +64,8 @@ async function handleStartRun(
     return;
   }
   // Global busy first, then the visitor's limits. No await between these checks and startRun.
-  const busyReason = options.registry.busyReason();
+  const mode = readRunMode(request, options.liveSessions);
+  const busyReason = options.registry.busyReason(mode);
   if (busyReason !== null) {
     sendApiError(reply, 429, busyReason);
     return;
@@ -70,7 +74,13 @@ async function handleStartRun(
   if (slot === undefined) {
     return;
   }
-  await startAndReply(reply, options, { request: startRequest, slot });
+  await startAndReply(reply, options, { request: startRequest, slot, mode });
+}
+
+// Only the browser holding the open live session gets a live run. Everyone else is scripted.
+function readRunMode(request: FastifyRequest, liveSessions: LiveSessionDesk): RunMode {
+  const token = readSessionToken(request.headers.cookie);
+  return liveSessions.hasOpenSession(token) ? 'live' : 'demo';
 }
 
 // request.ip is the client address (IPv6 grouped by /64). It is only used as an in-memory key.
@@ -94,12 +104,16 @@ function acquireVisitorSlot(
 async function startAndReply(
   reply: FastifyReply,
   options: RunRouteOptions,
-  start: { request: StartRunRequest; slot: StartSlot },
+  start: { request: StartRunRequest; slot: StartSlot; mode: RunMode },
 ): Promise<void> {
   const retryOf = start.request.retryOf ?? null;
   let result: StartRunResult;
   try {
-    result = await options.registry.startRun(start.request.scenarioId, retryOf);
+    result = await options.registry.startRun({
+      scenarioId: start.request.scenarioId,
+      retryOf,
+      mode: start.mode,
+    });
   } catch (error: unknown) {
     start.slot.cancel();
     throw error;
@@ -193,6 +207,11 @@ async function handleApprovalDecision(
     sendApiError(reply, 404, 'run_not_found');
     return;
   }
+  // No await between this check and decide, so the run cannot change in between.
+  if (isLiveApprovalWithoutSession(request, runId, options)) {
+    sendApiError(reply, 403, 'live_session_required');
+    return;
+  }
   const result = options.approvalDesk.decide(runId, decisionRequest);
   if (!result.ok && result.error === 'amount_not_allowed') {
     sendApiError(reply, 422, 'amount_not_allowed');
@@ -207,6 +226,19 @@ async function handleApprovalDecision(
     approvalId: decisionRequest.approvalId,
   });
   await reply.code(202).send(body);
+}
+
+// A live run spends real tokens, so only the browser that opened the live model may decide.
+function isLiveApprovalWithoutSession(
+  request: FastifyRequest,
+  runId: string,
+  options: RunRouteOptions,
+): boolean {
+  if (!options.registry.isLiveRun(runId)) {
+    return false;
+  }
+  const token = readSessionToken(request.headers.cookie);
+  return !options.liveSessions.hasOpenSession(token);
 }
 
 function readDecisionRequest(body: unknown): ApprovalDecisionRequest | undefined {

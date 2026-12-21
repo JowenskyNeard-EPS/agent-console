@@ -18,6 +18,7 @@ type RunAreaProps = {
   outcomeText: string | null;
   failureText: string | null;
   refundText: string;
+  stoppedText: string;
   approvalCancelled: boolean;
   approval: ApprovalRequestEvent | null;
   decisionText: string | null;
@@ -51,6 +52,7 @@ export function RunArea(props: RunAreaProps): ReactElement {
         outcomeText={props.outcomeText}
         failureText={props.failureText}
         refundText={props.refundText}
+        stoppedText={props.stoppedText}
         approvalCancelled={props.approvalCancelled}
         approval={props.approval}
         decisionText={props.decisionText}

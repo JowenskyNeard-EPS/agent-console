@@ -104,6 +104,12 @@ describe('decisionErrorText', () => {
       'Not allowed: the amount must be between $0.01 and $30.00.',
     );
   });
+
+  it('says only the live browser can decide a live approval', () => {
+    expect(decisionErrorText('live_session_required', 3000)).toBe(
+      'Not allowed: only the browser that opened the live model can decide this approval.',
+    );
+  });
 });
 
 function approvalRequest(): NewEvent {

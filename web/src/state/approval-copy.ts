@@ -82,6 +82,8 @@ export function decisionErrorText(
       return 'Not allowed: this approval is no longer open.';
     case 'not_found':
       return 'This run was not found.';
+    case 'live_session_required':
+      return 'Not allowed: only the browser that opened the live model can decide this approval.';
     case 'failed':
       return 'The decision could not be sent. Try again.';
     default: {

@@ -29,7 +29,9 @@ export function eventSummary(event: StoredEvent, events: StoredEvent[]): string 
     case 'approval_decided':
       return approvalDecidedSummary(event);
     case 'run_interrupted':
-      return 'Run stopped';
+      return event.reason === 'live_window_closed'
+        ? 'Run stopped: the live window closed'
+        : 'Run stopped';
     case 'run_failed':
       return `Run failed: ${event.errorCode}`;
     case 'run_completed':

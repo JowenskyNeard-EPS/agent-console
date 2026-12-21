@@ -54,12 +54,13 @@ Merged:
 - Live provider: `api/src/agent/anthropic-provider.ts`, off by default (`MODEL_PROVIDER=scripted`). The run loop assigns every tool call id (`call_1`, `call_2`, ...), checks a step cap and a daily token budget (SQLite `token_usage` table) before every model call, and records reported usage after. Replies are streamed, so a call that fails, times out or is stopped after its reply starts still counts: its reported input tokens plus the output cap. One live run at a time (`429 live_busy`). Stop aborts the in-flight request. Config is validated at startup (`api/src/provider-config.ts`). No model is chosen yet.
 - Trace view: the flat trace list (`web/src/console/TracePanel.tsx`) shows plain-word summaries built from each event's fields (`web/src/state/trace-summaries.ts`), time since the run started, rows grouped and indented by model call step, and a "Needs attention" icon and text on failed tools, guard flags, failed runs and stopped runs. Web only; no event or schema change.
 - Demo limits: per-visitor run-start rate limits (`429 rate_limited` with `Retry-After`), a per-visitor active-run cap (`429 visitor_busy`) and stream cap, and env-settable global caps and approval timeout, validated at startup (`api/src/limits-config.ts`). Web shows plain start notices. Runbook covers resetting the database and checking `TRUST_PROXY_HOPS`.
+- Live toggle: with `MODEL_PROVIDER=live`, live stays closed until someone enters `LIVE_PASSCODE`, and then opens only for that browser (an HttpOnly, Secure, SameSite=Strict session cookie, token held in memory) for `LIVE_WINDOW_MINUTES` (default 15). Every other visitor stays scripted. When the window ends or is closed, a live run still going stops with `run_interrupted` reason `live_window_closed`. Live approvals need the session (`403 live_session_required`). Wrong passcodes are limited per visitor. Code: `api/src/live/`, `api/src/routes/live-routes.ts`, `web/src/console/LiveControl.tsx`. The runbook's toggle line stays unticked until verified on Render.
 
 Next:
 
-- Evals
-- Live toggle (kept, not cut)
 - Final deploy
+
+Held: Evals (on hold at the maintainer's word, not cut).
 
 ## Key decisions
 
@@ -72,7 +73,7 @@ Next:
 - `refund_issued` and `rejected_by_human` are written by code after a decision, never by the model.
 - A pending approval is held in memory per run. Stop voids it, a restart closes the run, and it expires after `APPROVAL_TIMEOUT_MS`, default 10 minutes (`approval_expired`), so an abandoned run frees its active-run slot.
 - A visitor is the client address (`request.ip`), kept in memory only, never in events, the database, error bodies or logs. `TRUST_PROXY_HOPS` decides how many proxy hops to trust; never trust every proxy.
-- Public demo uses the scripted provider only; a live model stays off by default and is spend-capped.
+- Public demo uses the scripted provider. A live model is spend-capped, closed by default, and opens only for the passcode session for a short window.
 - One tokens file (`web/src/styles/tokens.css`) holds all colors, spacing and type.
 - Host: Render, single service with a persistent disk (deployed and verified: disk persists across redeploys, streaming works through the proxy).
 - No Docker, no router or state library, no CSS framework.

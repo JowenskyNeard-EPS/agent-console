@@ -25,7 +25,6 @@ export const STREAM_ERROR_TEXT = 'The run ended unexpectedly.';
 export const EMPTY_TRACE = 'No events yet. Start a run.';
 export const JUMP_TO_LATEST = 'Jump to latest';
 export const APPROVAL_HEADING = 'Approve refund?';
-export const STOPPED_TEXT = 'Run stopped.';
 
 export const SCENARIO_DESCRIPTIONS: Record<string, string> = {
   duplicate_charge: 'The customer was charged twice.',

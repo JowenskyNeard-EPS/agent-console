@@ -1,11 +1,11 @@
 import {
   ApiErrorSchema,
-  ApprovalDecisionResponseSchema,
   StartRunResponseSchema,
   StopRunResponseSchema,
   type ApprovalDecisionRequest,
   type StoredEvent,
 } from '@console/shared';
+import { decideApproval, type DecideApprovalResult } from './approval-client.js';
 import { isAbortError, readEventBody, type OpenOutcome } from './read-event-stream.js';
 
 const MAX_RECONNECTS = 5;
@@ -19,9 +19,7 @@ export type StartRunResult = { ok: true; runId: string } | StartFailure;
 export type StopRunResult =
   { ok: true; runId: string } | { ok: false; reason: 'not_found' | 'not_active' | 'failed' };
 
-export type DecideApprovalResult =
-  | { ok: true }
-  | { ok: false; reason: 'amount_not_allowed' | 'not_pending' | 'not_found' | 'failed' };
+export type { DecideApprovalResult } from './approval-client.js';
 
 export type StreamRunResult = {
   status: 'finished' | 'not_found' | 'busy' | 'failed' | 'aborted' | 'stream_error';
@@ -66,6 +64,8 @@ export function createRunClient(options?: { pause?: PauseFn }): RunClient {
 
 export const runClient: RunClient = createRunClient();
 
+export { decideApproval } from './approval-client.js';
+
 export async function startRun(
   scenarioId: string,
   retryOf: string | null,
@@ -88,22 +88,6 @@ export async function stopRun(runId: string): Promise<StopRunResult> {
       method: 'POST',
     });
     return readStopResponse(response);
-  } catch {
-    return { ok: false, reason: 'failed' };
-  }
-}
-
-export async function decideApproval(
-  runId: string,
-  decision: ApprovalDecisionRequest,
-): Promise<DecideApprovalResult> {
-  try {
-    const response = await fetch(`/api/runs/${encodeURIComponent(runId)}/approval`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(decision),
-    });
-    return readDecisionResponse(response);
   } catch {
     return { ok: false, reason: 'failed' };
   }
@@ -243,27 +227,6 @@ async function readStopResponse(response: Response): Promise<StopRunResult> {
     return { ok: false, reason: 'failed' };
   }
   return { ok: true, runId: parsed.data.runId };
-}
-
-async function readDecisionResponse(response: Response): Promise<DecideApprovalResult> {
-  if (response.status === 422) {
-    return { ok: false, reason: 'amount_not_allowed' };
-  }
-  if (response.status === 409) {
-    return { ok: false, reason: 'not_pending' };
-  }
-  if (response.status === 404) {
-    return { ok: false, reason: 'not_found' };
-  }
-  if (response.status !== 202) {
-    return { ok: false, reason: 'failed' };
-  }
-  const payload: unknown = await response.json();
-  const parsed = ApprovalDecisionResponseSchema.safeParse(payload);
-  if (!parsed.success) {
-    return { ok: false, reason: 'failed' };
-  }
-  return { ok: true };
 }
 
 function eventsUrl(runId: string, afterEventId: number): string {

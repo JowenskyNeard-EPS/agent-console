@@ -256,3 +256,17 @@ dd {
   padding: var(--space-2) var(--space-3);
   border-left: 2px solid var(--accent);
 }
+
+.live-control {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-3);
+}
+
+.live-control h3 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.live-control p {
+  margin: 0;
+}
