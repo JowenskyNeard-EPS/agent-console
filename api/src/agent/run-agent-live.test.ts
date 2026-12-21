@@ -229,7 +229,8 @@ describe('run loop with a live-style provider', () => {
   }
 });
 
-// Sends its own ids on purpose, so the test can show the run loop ignores them.
+// Sends its own ids at runtime on purpose (ModelStep has no id field), so the test can show the
+// run loop ignores them.
 const modelIdProvider: ModelProvider = {
   providerName: 'model-ids',
   async *streamTurn(request: ModelRequest): AsyncIterable<ModelStep> {
@@ -253,7 +254,13 @@ function toolCall(
   toolName: 'lookup_charge' | 'check_refund_policy' | 'issue_refund',
   toolArguments: Record<string, string | number>,
 ): ModelStep {
-  return { kind: 'tool_call', callId, toolName, arguments: toolArguments };
+  const stepWithModelId = {
+    kind: 'tool_call' as const,
+    callId,
+    toolName,
+    arguments: toolArguments,
+  };
+  return stepWithModelId;
 }
 
 function lookupCall(): ModelStep {

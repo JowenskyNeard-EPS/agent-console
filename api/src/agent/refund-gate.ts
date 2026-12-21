@@ -1,10 +1,10 @@
 import {
+  IssueRefundArgumentsSchema,
   checkRefundPolicy,
   findCharge,
   type Charge,
   type RefundPolicyResult,
 } from '@console/shared';
-import { z } from 'zod';
 import type { ApprovalWait, HumanDecision } from '../runs/approval-desk.js';
 import { issueApprovedRefund } from '../tools/issue-refund.js';
 import { invalidArguments, type ToolResult } from '../tools/tool.js';
@@ -25,11 +25,6 @@ import { isStopRequested } from './stop-signal.js';
 import { recordToolResult } from './tool-results.js';
 
 const NO_REASONING_TEXT = 'No reasoning given.';
-
-const refundArgumentsSchema = z.strictObject({
-  chargeId: z.string(),
-  amountCents: z.number().int().positive(),
-});
 
 type RefundProposal =
   { ok: true; details: ApprovalRequestDetails } | { ok: false; failure: ToolResult };
@@ -63,7 +58,7 @@ export async function executeRefundProposal(
 }
 
 function readRefundProposal(context: RunContext, toolCall: ToolCallStep): RefundProposal {
-  const parsed = refundArgumentsSchema.safeParse(toolCall.arguments);
+  const parsed = IssueRefundArgumentsSchema.safeParse(toolCall.arguments);
   if (!parsed.success) {
     return { ok: false, failure: invalidArguments(parsed.error) };
   }
