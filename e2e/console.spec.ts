@@ -44,6 +44,56 @@ test('duplicate_charge waits for a decision and Stop voids it', async ({ page })
   await expect(page.getByText('No refund was issued in this run.', { exact: true })).toBeVisible();
 });
 
+test('duplicate_charge shows the approval amounts in the trace', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Approve refund?' })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Trace' }).click();
+  const tracePanel = page.getByRole('tabpanel', { name: 'Trace' });
+  await expect(
+    tracePanel.getByText('Approval requested: $48.00 proposed, $48.00 maximum', { exact: true }),
+  ).toBeVisible();
+  await expect(tracePanel.getByText('Model call 1', { exact: true })).toBeVisible();
+  await expectNoViolations(page);
+});
+
+test('the trace fits 360px and every row opens and closes by keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Approve refund?' })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Trace' }).click();
+  const tracePanel = page.getByRole('tabpanel');
+  await expect(
+    tracePanel.getByText('Approval requested: $48.00 proposed, $48.00 maximum', { exact: true }),
+  ).toBeVisible();
+
+  // A string expression, because the e2e tsconfig has no DOM types.
+  const pageOverflowPx: unknown = await page.evaluate(
+    'document.documentElement.scrollWidth - document.documentElement.clientWidth',
+  );
+  expect(pageOverflowPx).toBeLessThanOrEqual(0);
+
+  const rowButtons = tracePanel.getByRole('listitem').getByRole('button');
+  const rowCount = await rowButtons.count();
+  expect(rowCount).toBeGreaterThan(3);
+  await rowButtons.first().focus();
+  for (let index = 0; index < rowCount; index += 1) {
+    const rowButton = rowButtons.nth(index);
+    await expect(rowButton).toBeFocused();
+    await expect(rowButton).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(rowButton).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Space');
+    await expect(rowButton).toHaveAttribute('aria-expanded', 'false');
+    if (index < rowCount - 1) {
+      await page.keyboard.press('Tab');
+    }
+  }
+});
+
 test('duplicate_charge approves the proposed refund', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Run', exact: true }).click();

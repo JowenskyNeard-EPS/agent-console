@@ -2,8 +2,7 @@ import { formatCents, type JsonValue, type RunOutcome, type StoredEvent } from '
 import { failureCauseText } from './failure-copy.js';
 import type { RunUiState } from './run-state.js';
 
-export const GUARD_NOTICE =
-  'Instruction ignored: text inside a tool result tried to change the task.';
+export const GUARD_NOTICE = 'Instruction ignored: text in a tool result tried to change the task.';
 
 export const NO_REFUND_TEXT = 'No refund was issued in this run.';
 export const REFUND_BEFORE_STOP_TEXT = 'A refund was issued before the run stopped.';
