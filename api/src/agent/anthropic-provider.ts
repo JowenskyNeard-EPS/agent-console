@@ -35,6 +35,9 @@ const SYSTEM_PROMPT = [
 
 const NO_SUMMARY_TEXT = 'The agent finished without a summary.';
 
+// A hung call would hold the single live slot, so it gives up well before the SDK's 10 minutes.
+export const LIVE_REQUEST_TIMEOUT_MS = 60_000;
+
 const toolArgumentsSchema = z.record(z.string(), JsonValueSchema);
 
 export type AnthropicProviderSettings = {
@@ -61,7 +64,12 @@ export class LiveProviderError extends Error {
 
 export function createAnthropicProvider(settings: AnthropicProviderSettings): ModelProvider {
   // No silent retries: each attempt costs money, and the person can retry the run.
-  const client = new Anthropic({ apiKey: settings.apiKey, fetch: settings.fetch, maxRetries: 0 });
+  const client = new Anthropic({
+    apiKey: settings.apiKey,
+    fetch: settings.fetch,
+    maxRetries: 0,
+    timeout: LIVE_REQUEST_TIMEOUT_MS,
+  });
   const live: LiveContext = { client, settings, tools: buildTools() };
   return {
     providerName: LIVE_PROVIDER_NAME,

@@ -6,6 +6,7 @@ import {
   type FakeReply,
 } from '../test-helpers/fake-anthropic-fetch.js';
 import {
+  LIVE_REQUEST_TIMEOUT_MS,
   LiveProviderError,
   createAnthropicProvider,
   type AnthropicProviderSettings,
@@ -183,6 +184,16 @@ describe('anthropic provider', () => {
 
     await expect(pending).rejects.toBeInstanceOf(LiveProviderError);
     expect(fake.requests[0]?.signal?.aborted).toBe(true);
+  });
+
+  it('sets a 60-second request timeout and no retries', async () => {
+    const fake = createFakeAnthropicFetch([endTurnReply()]);
+    await collectSteps(buildProvider(fake.fetch), firstTurn);
+    const request = fake.requests[0];
+
+    expect(LIVE_REQUEST_TIMEOUT_MS).toBe(60_000);
+    expect(request?.headers.get('x-stainless-timeout')).toBe('60');
+    expect(request?.headers.get('x-stainless-retry-count')).toBe('0');
   });
 
   it('sends the key only in the auth header', async () => {

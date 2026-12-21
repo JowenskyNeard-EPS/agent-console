@@ -116,6 +116,7 @@ With `live`, a missing or invalid value stops startup with a message that names 
 - Before every model call the run loop checks the step cap and the day's budget. A blocked call is never sent.
 - After every call the usage the API reports is added to the `token_usage` table (one row per UTC day), so a restart does not reset it.
 - `run_started` has `mode: "live"`.
+- Each model request times out after 60 seconds and is not retried. A timeout ends the run with `provider_error`.
 - Stop aborts the in-flight model request, and the run ends with `run_interrupted`.
 - The model is offered `lookup_charge`, `check_refund_policy` and `issue_refund` with strict schemas from `shared/`. When it ends its turn without a tool call, the run completes with `no_action` and its last text as the summary.
 
