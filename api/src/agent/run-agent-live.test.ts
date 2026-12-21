@@ -10,7 +10,9 @@ import { createApprovalDesk, type ApprovalDesk } from '../runs/approval-desk.js'
 import {
   SECRET_TEST_KEY,
   createFakeAnthropicFetch,
+  cutStreamReply,
   messageReply,
+  type FakeReply,
 } from '../test-helpers/fake-anthropic-fetch.js';
 import { createAnthropicProvider } from './anthropic-provider.js';
 import { createDailyTokenBudget } from './daily-token-budget.js';
@@ -162,6 +164,87 @@ describe('run loop with a live-style provider', () => {
     expect(events.at(-1)).toMatchObject({ type: 'run_interrupted', reason: 'user_stop' });
   });
 
+  it('counts the usage of a call stopped part-way toward the daily budget', async () => {
+    const fake = createFakeAnthropicFetch([cutStreamReply({ ending: 'hang', inputTokens: 900 })]);
+    const controller = new AbortController();
+    const finished = runAgent(
+      liveOptions({
+        runId: 'run-stop-usage',
+        modelProvider: fakeAnthropicProvider(fake.fetch),
+        signal: controller.signal,
+        spendLimits: { maxModelCalls: 10, dailyBudget: sqliteBudget(usageStore, 100000) },
+      }),
+    );
+    await waitUntil(() => fake.requests.length === 1);
+    controller.abort();
+    await finished;
+    const events = await readEvents(store, 'run-stop-usage');
+
+    expect(await usageStore.readUsage(todayUtc())).toEqual({ inputTokens: 900, outputTokens: 1 });
+    expect(events.at(-1)).toMatchObject({ type: 'run_interrupted', reason: 'user_stop' });
+  });
+
+  it.each<[string, FakeReply]>([
+    ['a dropped connection', cutStreamReply({ ending: 'connection_drop', inputTokens: 1000 })],
+    ['an API error event', cutStreamReply({ ending: 'error_event', inputTokens: 1000 })],
+  ])(
+    'counts the usage of a call cut off by %s, so the next run is over budget',
+    async (_label, cutReply) => {
+      const fake = createFakeAnthropicFetch([cutReply]);
+      const spendLimits = { maxModelCalls: 10, dailyBudget: sqliteBudget(usageStore, 1000) };
+      await runAgent(
+        liveOptions({
+          runId: 'run-cut',
+          modelProvider: fakeAnthropicProvider(fake.fetch),
+          spendLimits,
+        }),
+      );
+      const secondProvider = countingProvider(() => [lookupCall()]);
+      await runAgent(
+        liveOptions({
+          runId: 'run-after-cut',
+          modelProvider: secondProvider.modelProvider,
+          spendLimits,
+        }),
+      );
+
+      expect(await usageStore.readUsage(todayUtc())).toEqual({
+        inputTokens: 1000,
+        outputTokens: 1,
+      });
+      expect((await readEvents(store, 'run-cut')).at(-1)).toMatchObject({
+        type: 'run_failed',
+        errorCode: 'provider_error',
+      });
+      expect(secondProvider.callCount()).toBe(0);
+      expect((await readEvents(store, 'run-after-cut')).at(-1)).toMatchObject({
+        errorCode: 'daily_budget_exhausted',
+      });
+    },
+  );
+
+  it('records usage a provider reports before it fails, then ends with provider_error', async () => {
+    const modelProvider: ModelProvider = {
+      providerName: 'usage-then-failure',
+      async *streamTurn(): AsyncIterable<ModelStep> {
+        await Promise.resolve();
+        yield usage(250, 30);
+        throw new Error('cut off');
+      },
+    };
+    await runAgent(
+      liveOptions({
+        runId: 'run-usage-failure',
+        modelProvider,
+        spendLimits: { maxModelCalls: 10, dailyBudget: sqliteBudget(usageStore, 100000) },
+      }),
+    );
+    const events = await readEvents(store, 'run-usage-failure');
+
+    expect(await usageStore.readUsage(todayUtc())).toEqual({ inputTokens: 250, outputTokens: 30 });
+    expect(events.at(-1)).toMatchObject({ type: 'run_failed', errorCode: 'provider_error' });
+  });
+
   it('stores only the generic message when the provider fails', async () => {
     const reportedErrors: unknown[] = [];
     const fake = createFakeAnthropicFetch([
@@ -305,6 +388,15 @@ function hangingProvider(seenSignals: AbortSignal[]): ModelProvider {
       yield { kind: 'text', text: 'never' };
     },
   };
+}
+
+function fakeAnthropicProvider(fakeFetch: typeof fetch): ModelProvider {
+  return createAnthropicProvider({
+    apiKey: SECRET_TEST_KEY,
+    model: 'fake-model',
+    maxOutputTokens: 256,
+    fetch: fakeFetch,
+  });
 }
 
 function unlimitedBudget(): DailyTokenBudget {

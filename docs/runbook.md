@@ -11,6 +11,8 @@ Complete this checklist in the live-provider task.
 - [ ] key added to production only after the provider limit is verified
 - [ ] host billing alert set
 
+The daily budget (`LIVE_DAILY_TOKEN_BUDGET`) counts the tokens the API reports, including for calls that fail, time out or are stopped after their reply has started. A reply cut off part-way usually counts its input tokens but few of its output tokens, so the day's real spend can run over the count. Keep the provider's monthly limit as the hard cap.
+
 ## Secrets inventory
 
 ## Deploy (Render)

@@ -139,9 +139,10 @@ Off by default. The public demo runs the scripted provider. The server reads the
 With `live`, a missing or invalid value stops startup with a message that names the value, never its content.
 
 - Before every model call the run loop checks the step cap and the day's budget. A blocked call is never sent.
-- After every call the usage the API reports is added to the `token_usage` table (one row per UTC day), so a restart does not reset it.
+- After every call the usage the API reports is added to the `token_usage` table (one row per UTC day), so a restart does not reset it. Input, cache-write and cache-read tokens count as input.
+- Replies are streamed, so a call that fails, times out or is stopped after its reply has started still counts: the tokens the API reported up to that point are added before the run ends. The API reports input tokens when the reply starts and the output total near its end, so a reply cut off part-way usually counts its input tokens and only a few of its output tokens. A call that fails before its reply starts (an error status, or a connection that never got a reply) adds nothing, because the API reported no usage for it. No count is estimated.
 - `run_started` has `mode: "live"`.
-- Each model request times out after 60 seconds and is not retried. A timeout ends the run with `provider_error`.
+- Each model call times out 60 seconds after it is sent, including the time spent streaming the reply, and is not retried. A timeout ends the run with `provider_error`.
 - Stop aborts the in-flight model request, and the run ends with `run_interrupted`.
 - The model is offered `lookup_charge`, `check_refund_policy` and `issue_refund` with strict schemas from `shared/`. When it ends its turn without a tool call, the run completes with `no_action` and its last text as the summary.
 

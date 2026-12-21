@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   SECRET_TEST_KEY,
   createFakeAnthropicFetch,
+  cutStreamReply,
   messageReply,
   type FakeReply,
 } from '../test-helpers/fake-anthropic-fetch.js';
@@ -217,12 +218,116 @@ describe('anthropic provider', () => {
     ['500 server error', { kind: 'error', status: 500, body: errorBody('api_error') }],
     ['529 overloaded', { kind: 'error', status: 529, body: errorBody('overloaded_error') }],
     ['network failure', { kind: 'throw', message: 'socket closed' }],
+    [
+      'connection drop part-way through the reply',
+      cutStreamReply({ ending: 'connection_drop', inputTokens: 100 }),
+    ],
+    [
+      'error event part-way through the reply',
+      cutStreamReply({ ending: 'error_event', inputTokens: 100 }),
+    ],
   ])('sends one request and no retry after a %s', async (_label, failure) => {
     const fake = createFakeAnthropicFetch([failure, endTurnReply()]);
     const turn = collectSteps(buildProvider(fake.fetch), firstTurn);
 
     await expect(turn).rejects.toBeInstanceOf(LiveProviderError);
     expect(fake.requests).toHaveLength(1);
+  });
+
+  describe('usage of a call that does not finish', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('reports the input tokens of a reply cut off by a dropped connection, then fails', async () => {
+      const fake = createFakeAnthropicFetch([
+        cutStreamReply({ ending: 'connection_drop', inputTokens: 1200 }),
+      ]);
+      const turn = await collectUntilFailure(buildProvider(fake.fetch), firstTurn);
+
+      expect(turn.steps).toEqual([{ kind: 'usage', inputTokens: 1200, outputTokens: 1 }]);
+      expect(turn.error).toBeInstanceOf(LiveProviderError);
+    });
+
+    it('reports input and cached tokens when the API sends an error part-way through', async () => {
+      const fake = createFakeAnthropicFetch([
+        cutStreamReply({ ending: 'error_event', inputTokens: 800, cacheReadInputTokens: 5000 }),
+      ]);
+      const turn = await collectUntilFailure(buildProvider(fake.fetch), firstTurn);
+
+      expect(turn.steps).toEqual([{ kind: 'usage', inputTokens: 5800, outputTokens: 1 }]);
+      expect(turn.error).toBeInstanceOf(LiveProviderError);
+      expectNoSecret(turn.error);
+    });
+
+    it('reports the output total the API sent before the reply was cut off', async () => {
+      const fake = createFakeAnthropicFetch([
+        cutStreamReply({ ending: 'connection_drop', inputTokens: 600, reportedOutputTokens: 350 }),
+      ]);
+      const turn = await collectUntilFailure(buildProvider(fake.fetch), firstTurn);
+
+      expect(turn.steps).toEqual([{ kind: 'usage', inputTokens: 600, outputTokens: 350 }]);
+    });
+
+    it('reports the usage of a reply stopped part-way, then fails', async () => {
+      const fake = createFakeAnthropicFetch([cutStreamReply({ ending: 'hang', inputTokens: 900 })]);
+      const controller = new AbortController();
+      const pending = collectUntilFailure(buildProvider(fake.fetch), firstTurn, controller.signal);
+      await waitUntil(() => fake.requests.length === 1);
+      controller.abort();
+      const turn = await pending;
+
+      expect(turn.steps).toEqual([{ kind: 'usage', inputTokens: 900, outputTokens: 1 }]);
+      expect(turn.error).toBeInstanceOf(LiveProviderError);
+      expect(fake.requests[0]?.signal?.aborted).toBe(true);
+    });
+
+    it('times out a reply that stops arriving 60 seconds after the call began, and reports its usage', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const fake = createFakeAnthropicFetch([cutStreamReply({ ending: 'hang', inputTokens: 700 })]);
+      let isSettled = false;
+      const pending = collectUntilFailure(buildProvider(fake.fetch), firstTurn).finally(() => {
+        isSettled = true;
+      });
+      await vi.advanceTimersByTimeAsync(LIVE_REQUEST_TIMEOUT_MS - 1);
+
+      expect(fake.requests).toHaveLength(1);
+      expect(isSettled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(1);
+      const turn = await pending;
+
+      expect(turn.steps).toEqual([{ kind: 'usage', inputTokens: 700, outputTokens: 1 }]);
+      expect(turn.error).toBeInstanceOf(LiveProviderError);
+      expect(turn.error.message).toContain('timed out after 60 seconds');
+    });
+
+    it.each<[string, FakeReply]>([
+      ['401 error', { kind: 'error', status: 401, body: errorBody('authentication_error') }],
+      ['500 error', { kind: 'error', status: 500, body: errorBody('api_error') }],
+      ['network failure', { kind: 'throw', message: 'socket closed' }],
+    ])(
+      'reports no usage for a call that fails with a %s before the reply starts',
+      async (_label, failure) => {
+        const fake = createFakeAnthropicFetch([failure]);
+        const turn = await collectUntilFailure(buildProvider(fake.fetch), firstTurn);
+
+        expect(turn.steps).toEqual([]);
+        expect(turn.error).toBeInstanceOf(LiveProviderError);
+      },
+    );
+
+    it('reports no usage for a call stopped before the reply starts', async () => {
+      const fake = createFakeAnthropicFetch([{ kind: 'hang' }]);
+      const controller = new AbortController();
+      const pending = collectUntilFailure(buildProvider(fake.fetch), firstTurn, controller.signal);
+      await waitUntil(() => fake.requests.length === 1);
+      controller.abort();
+      const turn = await pending;
+
+      expect(turn.steps).toEqual([]);
+      expect(turn.error).toBeInstanceOf(LiveProviderError);
+    });
   });
 
   it('sends the key only in the auth header', async () => {
@@ -270,6 +375,31 @@ async function collectSteps(
     steps.push(step);
   }
   return steps;
+}
+
+type FailedTurn = { steps: ModelStep[]; error: Error };
+
+// Keeps the steps the provider sent before it failed, so a test can see the usage it reported.
+async function collectUntilFailure(
+  provider: ModelProvider,
+  messages: ConversationMessage[],
+  signal?: AbortSignal,
+): Promise<FailedTurn> {
+  const steps: ModelStep[] = [];
+  try {
+    for await (const step of provider.streamTurn({
+      scenarioId: 'duplicate_charge',
+      messages,
+      signal,
+    })) {
+      steps.push(step);
+    }
+  } catch (error) {
+    if (error instanceof Error) {
+      return { steps, error };
+    }
+  }
+  throw new Error('The turn did not fail');
 }
 
 async function failingTurn(reply: FakeReply): Promise<Error> {
