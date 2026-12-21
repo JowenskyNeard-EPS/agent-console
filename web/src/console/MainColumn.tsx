@@ -1,10 +1,10 @@
 import type { ReactElement, RefObject } from 'react';
-import type { StoredEvent } from '@console/shared';
 import { Card } from '../components/Card.js';
 import { Notice } from '../components/Notice.js';
 import type { AgentMessageView } from '../state/run-copy.js';
 import type { RunUiState } from '../state/run-state.js';
 import type { ToolRowView } from '../state/tool-rows.js';
+import type { ApprovalRequestEvent, DecideApproval } from './ApprovalCard.js';
 import { CaseCard } from './CaseCard.js';
 import { CHOOSE_SCENARIO, RATE_LIMIT_TEXT, RUN_NOT_FOUND, START_FAILED_TEXT } from './labels.js';
 import { RunArea } from './RunArea.js';
@@ -26,13 +26,16 @@ type MainColumnProps = {
   failureText: string | null;
   refundText: string;
   approvalCancelled: boolean;
-  approval: (StoredEvent & { type: 'approval_requested' }) | null;
+  approval: ApprovalRequestEvent | null;
+  decisionText: string | null;
   customerMessage: string;
   chargeLabel: string;
   isReconnecting: boolean;
   outcomeRef: RefObject<HTMLParagraphElement | null>;
   errorRef: RefObject<HTMLDivElement | null>;
   approvalRef: RefObject<HTMLHeadingElement | null>;
+  decisionRef: RefObject<HTMLParagraphElement | null>;
+  onDecide: DecideApproval;
   onSelect: (scenarioId: string) => void;
   onPrimary: () => void;
   onChooseScenario: () => void;
@@ -78,6 +81,7 @@ function RunColumn(props: MainColumnProps): ReactElement {
           refundText={props.refundText}
           approvalCancelled={props.approvalCancelled}
           approval={props.approval}
+          decisionText={props.decisionText}
           customerMessage={props.customerMessage}
           chargeLabel={props.chargeLabel}
           isReconnecting={props.isReconnecting}
@@ -85,6 +89,8 @@ function RunColumn(props: MainColumnProps): ReactElement {
           outcomeRef={props.outcomeRef}
           errorRef={props.errorRef}
           approvalRef={props.approvalRef}
+          decisionRef={props.decisionRef}
+          onDecide={props.onDecide}
         />
       </Card>
     </>

@@ -11,6 +11,7 @@ import {
   refundStatusText,
   runFailureText,
 } from '../state/run-copy.js';
+import { decisionSummaryText } from '../state/approval-copy.js';
 import { buildToolRows } from '../state/tool-rows.js';
 import { buildTraceRows } from '../state/trace-rows.js';
 import { chargeFacts } from './charge-facts.js';
@@ -37,6 +38,7 @@ type ConsoleScreen = {
   outcomeRef: RefObject<HTMLParagraphElement | null>;
   errorRef: RefObject<HTMLDivElement | null>;
   approvalRef: RefObject<HTMLHeadingElement | null>;
+  decisionRef: RefObject<HTMLParagraphElement | null>;
   badgeRef: RefObject<HTMLButtonElement | null>;
   armApprovalFocus: () => void;
 };
@@ -55,12 +57,14 @@ function useConsoleScreen(client: RunClient): ConsoleScreen {
   const outcomeRef = useRef<HTMLParagraphElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const approvalRef = useRef<HTMLHeadingElement>(null);
+  const decisionRef = useRef<HTMLParagraphElement>(null);
   const badgeRef = useRef<HTMLButtonElement>(null);
   useFocusOnState(session.view.state, isNarrow, mobileTab, {
     primaryRef,
     outcomeRef,
     errorRef,
     approvalRef,
+    decisionRef,
     badgeRef,
   });
   const armApprovalFocus = useApprovalReturn(mobileTab, approvalRef);
@@ -75,6 +79,7 @@ function useConsoleScreen(client: RunClient): ConsoleScreen {
     outcomeRef,
     errorRef,
     approvalRef,
+    decisionRef,
     badgeRef,
     armApprovalFocus,
   };
@@ -155,12 +160,15 @@ function RunMain({ screen }: { screen: ConsoleScreen }): ReactElement {
       refundText={refundStatusText(session.events)}
       approvalCancelled={isApprovalCancelled(session.events)}
       approval={pendingApproval(session.events)}
+      decisionText={decisionSummaryText(session.events)}
       customerMessage={facts.customerMessage}
       chargeLabel={facts.chargeLabel}
       isReconnecting={session.isReconnecting}
       outcomeRef={screen.outcomeRef}
       errorRef={screen.errorRef}
       approvalRef={screen.approvalRef}
+      decisionRef={screen.decisionRef}
+      onDecide={session.decideApproval}
       onSelect={session.selectScenario}
       onPrimary={() => {
         runPrimary(session);

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import type { StoredEvent } from '@console/shared';
-import type { RunClient } from '../api/run-client.js';
+import type { ApprovalDecisionRequest, StoredEvent } from '@console/shared';
+import type { DecideApprovalResult, RunClient } from '../api/run-client.js';
 import { isActiveRunState, reduceRun, type RunViewState } from '../state/run-state.js';
 import { readScenarioId } from './event-list.js';
 import { readRunParam, replaceRunSearch } from './run-url.js';
@@ -24,6 +24,7 @@ export type RunSession = {
   selectScenario: (scenarioId: string) => void;
   beginRun: (retryOf: string | null) => Promise<void>;
   stopActiveRun: () => Promise<void>;
+  decideApproval: (decision: ApprovalDecisionRequest) => Promise<DecideApprovalResult>;
   chooseScenario: () => void;
 };
 
@@ -159,6 +160,7 @@ function bindSession(client: RunClient, state: SessionState): RunSession {
     },
     beginRun: (retryOf) => startSelectedRun(client, state, retryOf),
     stopActiveRun: () => stopSelectedRun(client, state),
+    decideApproval: (decision) => decideSelectedApproval(client, state.runId, decision),
     chooseScenario: () => {
       resetSession(state);
     },
@@ -199,6 +201,17 @@ async function stopSelectedRun(client: RunClient, state: SessionState): Promise<
   if (!result.ok && result.reason === 'not_found') {
     state.setNotice('not_found');
   }
+}
+
+function decideSelectedApproval(
+  client: RunClient,
+  runId: string | null,
+  decision: ApprovalDecisionRequest,
+): Promise<DecideApprovalResult> {
+  if (runId === null) {
+    return Promise.resolve({ ok: false, reason: 'not_found' });
+  }
+  return client.decideApproval(runId, decision);
 }
 
 function resetSession(state: SessionState): void {
