@@ -7,6 +7,11 @@ import Fastify, {
 import type { ModelProvider } from './agent/model-provider.js';
 import type { SpendLimits } from './agent/spend-limits.js';
 import type { EventStore } from './events/event-store.js';
+import { LIMIT_DEFAULTS } from './limits-config.js';
+import { createRunRateLimiter } from './limits/run-rate-limiter.js';
+import type { StartLimits } from './limits/start-limits.js';
+import { createVisitorRunTracker } from './limits/visitor-run-tracker.js';
+import { buildTrustProxy, withPrivateRequestLog } from './client-address.js';
 import { sendApiError } from './routes/api-response.js';
 import { registerEventStreamRoute } from './routes/event-stream-route.js';
 import { registerRunRoutes } from './routes/runs-routes.js';
@@ -15,14 +20,11 @@ import { createStreamGate, type StreamGate } from './routes/stream-gate.js';
 import { createApprovalDesk, type ApprovalDesk } from './runs/approval-desk.js';
 import { createNotifyingEventStore, type NotifyingEventStore } from './runs/event-notifier.js';
 import { createRunRegistry, type RunRegistry } from './runs/run-registry.js';
+import { createStoredRunWatch } from './runs/stored-run-watch.js';
 
-const DEFAULT_MAX_ACTIVE_RUNS = 5;
-const DEFAULT_MAX_OPEN_STREAMS = 20;
 const DEFAULT_FLUSH_INTERVAL_MS = 50;
 const DEFAULT_HEARTBEAT_INTERVAL_MS = 15000;
 const DEFAULT_MAX_STREAM_SECONDS = 300;
-// A pending approval holds an active-run slot, so an abandoned one must not hold it forever.
-const DEFAULT_APPROVAL_TIMEOUT_MS = 10 * 60 * 1000;
 export const DEFAULT_MAX_STORED_RUNS = 2000;
 // Fastify's default of 100 rejects the id before the schema and writes the raw URL.
 export const ROUTE_PARAM_LIMIT = 256;
@@ -41,6 +43,13 @@ export type BuildAppOptions = {
   maxStoredRuns?: number;
   approvalTimeoutMs?: number;
   webDistPath?: string;
+  // Per-visitor limits. A visitor is the client address Fastify reports as request.ip.
+  trustProxyHops?: number;
+  runsPerMinute?: number;
+  runsPerHour?: number;
+  maxActiveRunsPerVisitor?: number;
+  maxOpenStreamsPerVisitor?: number;
+  now?: () => number;
 };
 
 type AppSettings = {
@@ -51,6 +60,11 @@ type AppSettings = {
   maxStreamSeconds: number;
   maxStoredRuns: number;
   approvalTimeoutMs: number;
+  trustProxyHops: number;
+  runsPerMinute: number;
+  runsPerHour: number;
+  maxActiveRunsPerVisitor: number;
+  maxOpenStreamsPerVisitor: number;
 };
 
 type ApiRouteDeps = {
@@ -58,6 +72,7 @@ type ApiRouteDeps = {
   registry: RunRegistry;
   approvalDesk: ApprovalDesk;
   streamGate: StreamGate;
+  startLimits: StartLimits;
   settings: AppSettings;
   reportError: (error: unknown) => void;
 };
@@ -66,7 +81,9 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
   const settings = readSettings(options);
   const notifyingStore = createNotifyingEventStore(options.eventStore);
   const app = Fastify({
-    logger: options.logger,
+    logger: withPrivateRequestLog(options.logger),
+    // Never true. With 0 hops, X-Forwarded-For is ignored.
+    trustProxy: buildTrustProxy(settings.trustProxyHops),
     forceCloseConnections: true,
     routerOptions: {
       maxParamLength: ROUTE_PARAM_LIMIT,
@@ -90,13 +107,17 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     maxActiveRuns: settings.maxActiveRuns,
     spendLimits: options.spendLimits,
   });
-  const streamGate = createStreamGate(settings.maxOpenStreams);
+  const streamGate = createStreamGate({
+    maxOpenStreams: settings.maxOpenStreams,
+    maxOpenStreamsPerVisitor: settings.maxOpenStreamsPerVisitor,
+  });
   registerShutdown(app, registry, streamGate, notifyingStore);
   registerApiRoutes(app, {
     notifyingStore,
     registry,
     approvalDesk,
     streamGate,
+    startLimits: createStartLimits(settings, registry, options.now ?? Date.now),
     settings,
     reportError,
   });
@@ -108,13 +129,38 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
 
 function readSettings(options: BuildAppOptions): AppSettings {
   return {
-    maxActiveRuns: options.maxActiveRuns ?? DEFAULT_MAX_ACTIVE_RUNS,
-    maxOpenStreams: options.maxOpenStreams ?? DEFAULT_MAX_OPEN_STREAMS,
+    maxActiveRuns: options.maxActiveRuns ?? LIMIT_DEFAULTS.maxActiveRuns,
+    maxOpenStreams: options.maxOpenStreams ?? LIMIT_DEFAULTS.maxOpenStreams,
     flushIntervalMs: options.flushIntervalMs ?? DEFAULT_FLUSH_INTERVAL_MS,
     heartbeatIntervalMs: options.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS,
     maxStreamSeconds: options.maxStreamSeconds ?? DEFAULT_MAX_STREAM_SECONDS,
     maxStoredRuns: options.maxStoredRuns ?? DEFAULT_MAX_STORED_RUNS,
-    approvalTimeoutMs: options.approvalTimeoutMs ?? DEFAULT_APPROVAL_TIMEOUT_MS,
+    approvalTimeoutMs: options.approvalTimeoutMs ?? LIMIT_DEFAULTS.approvalTimeoutMs,
+    trustProxyHops: options.trustProxyHops ?? LIMIT_DEFAULTS.trustProxyHops,
+    runsPerMinute: options.runsPerMinute ?? LIMIT_DEFAULTS.runsPerMinute,
+    runsPerHour: options.runsPerHour ?? LIMIT_DEFAULTS.runsPerHour,
+    maxActiveRunsPerVisitor:
+      options.maxActiveRunsPerVisitor ?? LIMIT_DEFAULTS.maxActiveRunsPerVisitor,
+    maxOpenStreamsPerVisitor:
+      options.maxOpenStreamsPerVisitor ?? LIMIT_DEFAULTS.maxOpenStreamsPerVisitor,
+  };
+}
+
+function createStartLimits(
+  settings: AppSettings,
+  registry: RunRegistry,
+  now: () => number,
+): StartLimits {
+  return {
+    rateLimiter: createRunRateLimiter({
+      runsPerMinute: settings.runsPerMinute,
+      runsPerHour: settings.runsPerHour,
+      now,
+    }),
+    visitorRuns: createVisitorRunTracker({
+      maxActiveRunsPerVisitor: settings.maxActiveRunsPerVisitor,
+      isRunActive: (runId) => registry.isRunActive(runId),
+    }),
   };
 }
 
@@ -144,6 +190,13 @@ function registerApiRoutes(app: FastifyInstance, deps: ApiRouteDeps): void {
         registry: deps.registry,
         approvalDesk: deps.approvalDesk,
         maxStoredRuns: deps.settings.maxStoredRuns,
+        startLimits: deps.startLimits,
+        storedRunWatch: createStoredRunWatch({
+          maxStoredRuns: deps.settings.maxStoredRuns,
+          warn: (details) => {
+            routes.log.warn(details, 'Stored runs reached 90% of MAX_STORED_RUNS');
+          },
+        }),
       });
       registerEventStreamRoute(routes, {
         eventStore: deps.notifyingStore,

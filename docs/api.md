@@ -2,11 +2,11 @@
 
 All routes live under `/api`. The server runs the scripted provider unless `MODEL_PROVIDER=live` (see Live provider below). Stop and approval are open to anyone with the run id in demo mode.
 
-A run that proposes a refund waits in `awaiting_approval` after `approval_requested` until a decision arrives, the run is stopped, or 10 minutes pass. A run waiting for approval still counts as active.
+A run that proposes a refund waits in `awaiting_approval` after `approval_requested` until a decision arrives, the run is stopped, or `APPROVAL_TIMEOUT_MS` passes (default 10 minutes). A run waiting for approval still counts as active.
 
-Defaults: at most 5 active runs, at most 20 open streams, event batches flush after 50 ms, a `: ping` comment every 15000 ms, and a stream ends after 300 s.
+Defaults: at most 5 active runs, at most 20 open streams, event batches flush after 50 ms, a `: ping` comment every 15000 ms, and a stream ends after 300 s. Per-visitor limits and the settings that change these caps are under Demo limits below.
 
-Every error body is `{ "error": "<code>" }` using one of these codes: `invalid_request`, `unknown_scenario`, `run_not_found`, `run_not_active`, `demo_busy`, `live_busy`, `stream_limit`, `run_not_started`, `internal_error`, `not_found`, `approval_not_pending`, `amount_not_allowed`. The server never copies exception text into that body. An unknown route is `404 { "error": "not_found" }`. A client error such as malformed JSON, a request that is too large, or an unsupported media type is `400 { "error": "invalid_request" }`. Any other unhandled failure is `500 { "error": "internal_error" }`.
+Every error body is `{ "error": "<code>" }` using one of these codes: `invalid_request`, `unknown_scenario`, `run_not_found`, `run_not_active`, `demo_busy`, `live_busy`, `visitor_busy`, `rate_limited`, `stream_limit`, `run_not_started`, `internal_error`, `not_found`, `approval_not_pending`, `amount_not_allowed`. Only `rate_limited` has a second field: `{ "error": "rate_limited", "retryAfterSeconds": <n> }`. The server never copies exception text or a client address into that body. An unknown route is `404 { "error": "not_found" }`. A client error such as malformed JSON, a request that is too large, or an unsupported media type is `400 { "error": "invalid_request" }`. Any other unhandled failure is `500 { "error": "internal_error" }`.
 
 `scenarioId`, `retryOf`, and `runId` are at most 100 characters. A longer id is `400 { "error": "invalid_request" }`.
 
@@ -17,6 +17,12 @@ Start a demo run. The response is sent only after `run_started` is stored.
 When stored runs are already at MAX_STORED_RUNS (default 2000), the response is `429 { "error": "demo_busy" }`. Events are never deleted.
 
 With the live provider, only one run may be active at a time. A start while one is active is `429 { "error": "live_busy" }`.
+
+A start is checked in this order: the global caps (`demo_busy`, `live_busy`), then the visitor's rate limit, then the visitor's active runs.
+
+- Over `RATE_LIMIT_RUNS_PER_MINUTE` or `RATE_LIMIT_RUNS_PER_HOUR` starts is `429 { "error": "rate_limited", "retryAfterSeconds": <n> }` with a `Retry-After: <n>` header. `n` is whole seconds until the visitor can start again, at least 1.
+- At `MAX_ACTIVE_RUNS_PER_VISITOR` active runs (a run waiting for approval counts) is `429 { "error": "visitor_busy" }`.
+- A start rejected for any reason does not count against the rate limit.
 
 Request:
 
@@ -30,14 +36,14 @@ Request:
 | ------ | --------------------------------------------------------------------- |
 | 201    | `{ "runId": "<id>" }`                                                 |
 | 400    | `{ "error": "invalid_request" }` or `{ "error": "unknown_scenario" }` |
-| 429    | `{ "error": "demo_busy" }` or `{ "error": "live_busy" }`              |
+| 429    | `demo_busy`, `live_busy`, `rate_limited` (see above), `visitor_busy`  |
 | 500    | `{ "error": "run_not_started" }`                                      |
 
 ## GET /api/runs/:runId/events
 
 Server-sent events for one run. An unknown run is `404 { "error": "run_not_found" }` as JSON, before the stream starts.
 
-Cursor: the `Last-Event-ID` header, or `?after=<n>`. It must be a non-negative integer. The default is 0. The header wins over the query. A bad cursor is `400 { "error": "invalid_request" }`. A full stream cap is `429 { "error": "stream_limit" }`. A reconnect at or past a terminal event is `204` with no body.
+Cursor: the `Last-Event-ID` header, or `?after=<n>`. It must be a non-negative integer. The default is 0. The header wins over the query. A bad cursor is `400 { "error": "invalid_request" }`. A full stream cap, global or per visitor, is `429 { "error": "stream_limit" }`. A reconnect at or past a terminal event is `204` with no body.
 
 Response headers: `Content-Type: text/event-stream`, `Cache-Control: no-cache`, `Connection: keep-alive`, `X-Accel-Buffering: no`.
 
@@ -92,7 +98,26 @@ Request:
 
 `409` covers a run with nothing pending, a different approval id, a second decision, and a run that has ended. `422` means the amount is below one cent or above the policy maximum; the client can show the maximum from `approval_requested.maxAllowedAmountCents`.
 
-`202` means the decision was accepted. The stream then shows `approval_decided`, and for an approval the `issue_refund` tool result and `run_completed` with `refund_issued`. A rejection ends with `run_completed` and `rejected_by_human`. Stopping the run instead ends it with `run_interrupted` and no refund. No decision within 10 minutes ends it with `run_failed` and `approval_expired`.
+`202` means the decision was accepted. The stream then shows `approval_decided`, and for an approval the `issue_refund` tool result and `run_completed` with `refund_issued`. A rejection ends with `run_completed` and `rejected_by_human`. Stopping the run instead ends it with `run_interrupted` and no refund. No decision within `APPROVAL_TIMEOUT_MS` (default 10 minutes) ends it with `run_failed` and `approval_expired`.
+
+## Demo limits
+
+Per-visitor limits keep one visitor from using up the demo. There is no sign-in: a visitor is the client address Fastify reports as `request.ip`. An IPv4 address is one visitor. Every IPv6 address in the same /64 is one visitor, because one person usually holds a whole /64 and can switch addresses inside it; an IPv4-mapped IPv6 address counts as its IPv4 address. Addresses are kept in memory only, never in events, the database, error bodies or log lines (the request log line keeps only the method and url). Rate-limit memory is bounded: starts older than an hour are dropped, and at most 10000 visitors are tracked (the least recently seen is dropped first). Limits reset when the server restarts.
+
+The server reads these at startup. A missing or blank value uses the default. Any other value outside the range stops startup with a message that names the variable.
+
+| Name                           | Default  | Range            | Meaning                                                                                                     |
+| ------------------------------ | -------- | ---------------- | ----------------------------------------------------------------------------------------------------------- |
+| `TRUST_PROXY_HOPS`             | `0`      | 0 to 10          | Proxy hops to trust for the client address. With 0, `X-Forwarded-For` is ignored. Never "trust everything". |
+| `RATE_LIMIT_RUNS_PER_MINUTE`   | `6`      | 1 to 1000000     | Run starts per visitor in any 60 seconds.                                                                   |
+| `RATE_LIMIT_RUNS_PER_HOUR`     | `60`     | 1 to 1000000     | Run starts per visitor in any 60 minutes.                                                                   |
+| `MAX_ACTIVE_RUNS_PER_VISITOR`  | `2`      | 1 to 1000000     | Active runs per visitor, counting runs waiting for approval.                                                |
+| `MAX_OPEN_STREAMS_PER_VISITOR` | `4`      | 1 to 1000000     | Open event streams per visitor.                                                                             |
+| `MAX_ACTIVE_RUNS`              | `5`      | 1 to 1000000     | Active runs across all visitors.                                                                            |
+| `MAX_OPEN_STREAMS`             | `20`     | 1 to 1000000     | Open event streams across all visitors.                                                                     |
+| `APPROVAL_TIMEOUT_MS`          | `600000` | 10000 to 3600000 | How long a pending approval waits before `approval_expired`. It holds an active-run slot until then.        |
+
+`MAX_STORED_RUNS` (default 2000) is unchanged. When stored runs reach 90% of it, the server logs one warning per process. Events are never deleted; the runbook says how to reset the database.
 
 ## Run ids
 

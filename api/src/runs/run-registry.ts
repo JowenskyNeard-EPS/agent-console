@@ -48,8 +48,12 @@ type Startup = {
   cancelWait: () => void;
 };
 
+export type RunBusyReason = 'demo_busy' | 'live_busy';
+
 export type RunRegistry = {
   startRun(scenarioId: string, retryOf: string | null): Promise<StartRunResult>;
+  // The same check startRun makes first, so a route can test it before its own limits.
+  busyReason(): RunBusyReason | null;
   stopRun(runId: string): boolean;
   activeRunCount(): number;
   isRunActive(runId: string): boolean;
@@ -65,6 +69,9 @@ export function createRunRegistry(options: RunRegistryOptions): RunRegistry {
   return {
     startRun(scenarioId: string, retryOf: string | null): Promise<StartRunResult> {
       return startRegisteredRun(context, { scenarioId, retryOf });
+    },
+    busyReason(): RunBusyReason | null {
+      return readBusyReason(context);
     },
     stopRun(runId: string): boolean {
       return stopActiveRun(context.runs, runId);
@@ -89,11 +96,9 @@ function startRegisteredRun(
   request: StartRequest,
 ): Promise<StartRunResult> {
   // Reserve before any await so two starts cannot both pass the cap.
-  if (context.options.spendLimits !== undefined && countActiveRuns(context.runs) >= 1) {
-    return Promise.resolve({ ok: false, error: 'live_busy' });
-  }
-  if (countActiveRuns(context.runs) >= context.options.maxActiveRuns) {
-    return Promise.resolve({ ok: false, error: 'demo_busy' });
+  const busyReason = readBusyReason(context);
+  if (busyReason !== null) {
+    return Promise.resolve({ ok: false, error: busyReason });
   }
   const runId = randomUUID();
   const abortController = new AbortController();
@@ -101,6 +106,16 @@ function startRegisteredRun(
   const startup = beginAgentRun(context, { runId, abortController, request });
   activeRun.finished = startup.finished;
   return confirmRunStarted(context, runId, startup);
+}
+
+function readBusyReason(context: RunRegistryContext): RunBusyReason | null {
+  if (context.options.spendLimits !== undefined && countActiveRuns(context.runs) >= 1) {
+    return 'live_busy';
+  }
+  if (countActiveRuns(context.runs) >= context.options.maxActiveRuns) {
+    return 'demo_busy';
+  }
+  return null;
 }
 
 function reserveRun(

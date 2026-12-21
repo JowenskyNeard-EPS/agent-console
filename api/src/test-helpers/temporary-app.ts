@@ -18,6 +18,21 @@ export type OpenAppOptions = {
   maxStreamSeconds?: number;
   maxStoredRuns?: number;
   approvalTimeoutMs?: number;
+  trustProxyHops?: number;
+  runsPerMinute?: number;
+  runsPerHour?: number;
+  maxActiveRunsPerVisitor?: number;
+  maxOpenStreamsPerVisitor?: number;
+  now?: () => number;
+};
+
+// Most tests start many runs from one address, so per-visitor limits are high unless a test
+// sets them. The global caps keep their app defaults.
+const TEST_VISITOR_LIMITS = {
+  runsPerMinute: 100_000,
+  runsPerHour: 100_000,
+  maxActiveRunsPerVisitor: 1000,
+  maxOpenStreamsPerVisitor: 1000,
 };
 
 export type RunningApp = {
@@ -39,6 +54,14 @@ export async function openApp(options: OpenAppOptions = {}): Promise<RunningApp>
     maxStreamSeconds: options.maxStreamSeconds,
     maxStoredRuns: options.maxStoredRuns,
     approvalTimeoutMs: options.approvalTimeoutMs,
+    trustProxyHops: options.trustProxyHops,
+    runsPerMinute: options.runsPerMinute ?? TEST_VISITOR_LIMITS.runsPerMinute,
+    runsPerHour: options.runsPerHour ?? TEST_VISITOR_LIMITS.runsPerHour,
+    maxActiveRunsPerVisitor:
+      options.maxActiveRunsPerVisitor ?? TEST_VISITOR_LIMITS.maxActiveRunsPerVisitor,
+    maxOpenStreamsPerVisitor:
+      options.maxOpenStreamsPerVisitor ?? TEST_VISITOR_LIMITS.maxOpenStreamsPerVisitor,
+    now: options.now,
   };
   const app = buildApp(appOptions);
   const baseUrl = await app.listen({ port: 0, host: '127.0.0.1' });

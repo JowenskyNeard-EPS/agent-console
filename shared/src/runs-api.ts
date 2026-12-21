@@ -16,7 +16,7 @@ export const StopRunResponseSchema = z.strictObject({
   runId: z.string(),
 });
 
-export const ApiErrorSchema = z.strictObject({
+const FixedApiErrorSchema = z.strictObject({
   error: z.enum([
     'invalid_request',
     'unknown_scenario',
@@ -24,6 +24,7 @@ export const ApiErrorSchema = z.strictObject({
     'run_not_active',
     'demo_busy',
     'live_busy',
+    'visitor_busy',
     'stream_limit',
     'run_not_started',
     'internal_error',
@@ -32,6 +33,17 @@ export const ApiErrorSchema = z.strictObject({
     'amount_not_allowed',
   ]),
 });
+
+// Only rate_limited carries a second field, and it must carry it.
+const RateLimitedApiErrorSchema = z.strictObject({
+  error: z.literal('rate_limited'),
+  retryAfterSeconds: z.number().int().min(1),
+});
+
+export const ApiErrorSchema = z.discriminatedUnion('error', [
+  FixedApiErrorSchema,
+  RateLimitedApiErrorSchema,
+]);
 
 function isConsistentDecisionRequest(request: {
   decision: 'approved' | 'rejected';
@@ -63,5 +75,6 @@ export type StartRunRequest = z.infer<typeof StartRunRequestSchema>;
 export type StartRunResponse = z.infer<typeof StartRunResponseSchema>;
 export type StopRunResponse = z.infer<typeof StopRunResponseSchema>;
 export type ApiError = z.infer<typeof ApiErrorSchema>;
+export type FixedApiError = z.infer<typeof FixedApiErrorSchema>;
 export type ApprovalDecisionRequest = z.infer<typeof ApprovalDecisionRequestSchema>;
 export type ApprovalDecisionResponse = z.infer<typeof ApprovalDecisionResponseSchema>;

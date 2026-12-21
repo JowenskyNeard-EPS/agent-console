@@ -8,10 +8,12 @@ import type { ApprovalRequestEvent, DecideApproval } from './ApprovalCard.js';
 import { CaseCard } from './CaseCard.js';
 import {
   CHOOSE_SCENARIO,
+  DEMO_BUSY_TEXT,
   LIVE_BUSY_TEXT,
-  RATE_LIMIT_TEXT,
   RUN_NOT_FOUND,
   START_FAILED_TEXT,
+  VISITOR_BUSY_TEXT,
+  rateLimitText,
 } from './labels.js';
 import { RunArea } from './RunArea.js';
 import type { SessionNotice } from './useRunSession.js';
@@ -115,26 +117,36 @@ function NotFoundNotice({ onChoose }: { onChoose: () => void }): ReactElement {
 }
 
 function StartNotice({ notice }: { notice: SessionNotice }): ReactElement | null {
-  if (notice === 'rate_limited') {
-    return (
-      <Notice tone="warning">
-        <p>{RATE_LIMIT_TEXT}</p>
-      </Notice>
-    );
-  }
-  if (notice === 'live_busy') {
-    return (
-      <Notice tone="warning">
-        <p>{LIVE_BUSY_TEXT}</p>
-      </Notice>
-    );
-  }
   if (notice === 'start_failed') {
     return (
       <Notice tone="error">
         <p>{START_FAILED_TEXT}</p>
       </Notice>
     );
+  }
+  const warningText = startWarningText(notice);
+  if (warningText === null) {
+    return null;
+  }
+  return (
+    <Notice tone="warning">
+      <p>{warningText}</p>
+    </Notice>
+  );
+}
+
+function startWarningText(notice: SessionNotice): string | null {
+  if (typeof notice === 'object' && notice !== null) {
+    return rateLimitText(notice.retryAfterSeconds);
+  }
+  if (notice === 'demo_busy') {
+    return DEMO_BUSY_TEXT;
+  }
+  if (notice === 'visitor_busy') {
+    return VISITOR_BUSY_TEXT;
+  }
+  if (notice === 'live_busy') {
+    return LIVE_BUSY_TEXT;
   }
   return null;
 }

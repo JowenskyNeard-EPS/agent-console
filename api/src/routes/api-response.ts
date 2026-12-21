@@ -1,4 +1,4 @@
-import { ApiErrorSchema, MAX_ID_LENGTH, type ApiError } from '@console/shared';
+import { ApiErrorSchema, MAX_ID_LENGTH, type FixedApiError } from '@console/shared';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 
@@ -17,8 +17,13 @@ export function readRunId(params: unknown): string | undefined {
 export function sendApiError(
   reply: FastifyReply,
   statusCode: number,
-  error: ApiError['error'],
+  error: FixedApiError['error'],
 ): void {
   const body = ApiErrorSchema.parse({ error });
   void reply.code(statusCode).send(body);
+}
+
+export function sendRateLimited(reply: FastifyReply, retryAfterSeconds: number): void {
+  const body = ApiErrorSchema.parse({ error: 'rate_limited', retryAfterSeconds });
+  void reply.code(429).header('Retry-After', String(retryAfterSeconds)).send(body);
 }
