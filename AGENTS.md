@@ -83,3 +83,4 @@ Next:
 - `docs/ux.md`: screen behavior.
 - `docs/api.md`: routes and stream format.
 - `.cursor/rules/`: coding rules.
+- `docs/live-provider.md`: the live provider task brief. Read it before starting that task; it lists what you may and may not do.
