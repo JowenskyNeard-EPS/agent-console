@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LiveClient, LiveStatusResult, OpenLiveResult } from '../api/live-client.js';
 import type { RunClient } from '../api/run-client.js';
+import { storedEvent } from '../state/sample-events.js';
 import { Console } from './Console.js';
 import { formatTimeLeft } from './live-copy.js';
 import { LiveControl } from './LiveControl.js';
@@ -248,6 +249,54 @@ describe('Console banner', () => {
     expect(
       screen.getByText('Demo mode: scripted agent. No AI service is called. No real refunds.'),
     ).toBeInTheDocument();
+  });
+
+  it("announces a later run's own result, not the earlier live notice", async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    const runClient: RunClient = {
+      ...idleRunClient,
+      startRun: () => Promise.resolve({ ok: true, runId: 'run_test' }),
+      streamRun: (request) => {
+        request.handlers.onEvent(
+          storedEvent(1, {
+            type: 'run_started',
+            scenarioId: 'duplicate_charge',
+            mode: 'demo',
+            retryOf: null,
+          }),
+        );
+        request.handlers.onEvent(
+          storedEvent(2, {
+            type: 'run_completed',
+            outcome: 'no_action',
+            summary: 'Nothing to do.',
+          }),
+        );
+        return Promise.resolve({ status: 'finished' });
+      },
+    };
+    const liveClient = createLiveClient({
+      initial: { ok: true, status: { status: 'open', closesInSeconds: 1 } },
+    });
+    const { container } = render(<Console client={runClient} liveClient={liveClient} />);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    const liveRegion = container.querySelector('[aria-live]');
+    expect(liveRegion?.textContent).toBe(
+      'The live model closed on its own. Runs you start now use the scripted agent.',
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Run' }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(liveRegion?.textContent).toBe('Run complete. No action taken.');
   });
 
   it('says live mode while live is open in this browser', async () => {

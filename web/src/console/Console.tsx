@@ -221,7 +221,7 @@ function runPrimary(session: RunSession, live: LiveSession): void {
     void session.stopActiveRun();
     return;
   }
-  void live.refreshStatus();
+  void live.startRunWithLatestStatus();
   if (state === 'interrupted' || state === 'error') {
     void session.beginRun(session.runId);
     return;

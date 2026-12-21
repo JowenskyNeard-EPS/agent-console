@@ -23,6 +23,9 @@ export type LiveSession = {
   closeLive: () => Promise<boolean>;
   // Asks the server again, so the page never shows open after the server has closed.
   refreshStatus: () => Promise<void>;
+  // Called when a run starts: the notice belongs to the time before that run, so the run's own
+  // result is what gets announced after it.
+  startRunWithLatestStatus: () => Promise<void>;
 };
 
 type LiveState = {
@@ -57,7 +60,11 @@ export function useLiveSession(client: LiveClient): LiveSession {
     error,
     isSubmitting,
     hasClosedOnItsOwn,
-    refreshStatus,
+    refreshStatus: () => refreshStatus({ shouldNotice: true }),
+    startRunWithLatestStatus: () => {
+      setHasClosedOnItsOwn(false);
+      return refreshStatus({ shouldNotice: false });
+    },
     openLive: async (passcode) => {
       setIsSubmitting(true);
       const result = await client.open(passcode);
@@ -92,24 +99,29 @@ function useRefreshStatus(
   closesAtMs: number | null,
   applyStatus: (status: LiveStatus) => void,
   setHasClosedOnItsOwn: (hasClosed: boolean) => void,
-): () => Promise<void> {
-  return useCallback(async () => {
-    const result = await client.readStatus();
-    if (!result.ok) {
-      return;
-    }
-    if (closesAtMs !== null && result.status.status === 'closed') {
-      setHasClosedOnItsOwn(true);
-    }
-    applyStatus(result.status);
-  }, [client, closesAtMs, applyStatus, setHasClosedOnItsOwn]);
+): (options: { shouldNotice: boolean }) => Promise<void> {
+  return useCallback(
+    async (options: { shouldNotice: boolean }) => {
+      const result = await client.readStatus();
+      if (!result.ok) {
+        return;
+      }
+      if (options.shouldNotice && closesAtMs !== null && result.status.status === 'closed') {
+        setHasClosedOnItsOwn(true);
+      }
+      applyStatus(result.status);
+    },
+    [client, closesAtMs, applyStatus, setHasClosedOnItsOwn],
+  );
 }
 
-function useRefreshOnVisible(refreshStatus: () => Promise<void>): void {
+function useRefreshOnVisible(
+  refreshStatus: (options: { shouldNotice: boolean }) => Promise<void>,
+): void {
   useEffect(() => {
     const handleVisibility = (): void => {
       if (document.visibilityState === 'visible') {
-        void refreshStatus();
+        void refreshStatus({ shouldNotice: true });
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
