@@ -8,7 +8,7 @@ Change (2026-12-16): an unreadable trace row does not show a payload. The server
 
 Change: the approval card's field labels, error messages, and focus after a decision (section 6).
 
-Change: trace rows get plain-word summaries, time since the run started, step grouping and a "Needs attention" marker (section 7).
+Change: trace rows get plain-word summaries, time since the run started, step grouping and a "Needs attention" marker (section 7); the guard notice says "in a tool result" (section 5).
 
 ## Contents
 
@@ -112,7 +112,7 @@ Rules:
 - Agent message: label "Agent", text streams in place. No auto-scroll unless the reader is already at the bottom; otherwise show a "Jump to latest" button.
 - Tool row: a button with aria-expanded. Collapsed: plain-language name ("Looked up charge", "Checked refund policy", "Issued refund (mock)"), status (running, ok, failed) and duration. Expanded: arguments and result as formatted JSON.
 - Failed tool: row shows "Tool failed: <message>". The agent continues.
-- Guard notice (inline, warning icon plus text): "Instruction ignored: text inside a tool result tried to change the task." Also appears in the trace.
+- Guard notice (inline, warning icon plus text): "Instruction ignored: text in a tool result tried to change the task." Also appears in the trace.
 - Outcome summary, one of:
   - "Refund of $X issued (mock). No real money moved."
   - "Credit of $X proposed. No real money moved."
@@ -156,7 +156,7 @@ Rules:
 
 Trace (flat list, newest at the bottom, ordered by event id; one `<ol>`, no collapsing):
 
-- Row, first line (muted, small): sequence number, clock time (UTC), time since the `run_started` event (for example "+0.4s", or "+5m 07s" after a minute), step number when the row belongs to a model call, and event type.
+- Row, first line (muted, small): sequence number, clock time (UTC), time since the `run_started` event (for example "+0.4s", or "+5m 07s" after a minute), step number on rows indented under a model call (the `model_call` row names its step in its summary), and event type.
 - Row, second line: a one-line summary in plain words, built from the event's own fields:
 
   | Event                | Summary                                                                                                |

@@ -14,7 +14,8 @@ export function TracePanel({ rows }: TracePanelProps): ReactElement {
     return <p>{EMPTY_TRACE}</p>;
   }
   return (
-    <ol className="stack trace-list">
+    // role="list" keeps list semantics in Safari, which drops them when list-style is none.
+    <ol className="stack trace-list" role="list">
       {rows.map((row) => (
         <li key={`${row.kind}-${row.id}`} className={traceRowClass(row)}>
           <Disclosure summary={<TraceSummary row={row} />}>{traceDetail(row)}</Disclosure>
@@ -43,7 +44,8 @@ function TraceSummary({ row }: { row: TraceRowView }): ReactElement {
       <span className="trace-meta">
         <span>{row.id}</span> <span>{formatEventTime(row.at)}</span>{' '}
         {row.relativeTime === null ? null : <span>{row.relativeTime}</span>}{' '}
-        {row.step === null ? null : <span>{`Step ${row.step}`}</span>} <span>{eventType}</span>
+        {row.isIndented && row.step !== null ? <span>{`Step ${row.step}`}</span> : null}{' '}
+        <span>{eventType}</span>
       </span>{' '}
       <span className="trace-summary">
         {hasAttention ? <AttentionMarker /> : null}

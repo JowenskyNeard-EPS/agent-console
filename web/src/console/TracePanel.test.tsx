@@ -50,6 +50,13 @@ describe('TracePanel', () => {
     expect(buttonText).toContain(`Needs attention: ${summary}`);
   });
 
+  it('keeps the trace an ordered list with an explicit list role', () => {
+    render(<TracePanel rows={buildTraceRows([], [3])} />);
+    const list = screen.getByRole('list');
+    expect(list.tagName).toBe('OL');
+    expect(list).toHaveAttribute('role', 'list');
+  });
+
   it('shows no marker on a row that does not need attention', () => {
     const rows = buildTraceRows(
       [storedEvent(1, { type: 'run_completed', outcome: 'no_action', summary: 'Done.' })],
@@ -59,7 +66,7 @@ describe('TracePanel', () => {
     expect(screen.queryByText('Needs attention:')).not.toBeInTheDocument();
   });
 
-  it('reads id, clock time, relative time, step, type and summary in order', () => {
+  it('reads id, time, type and summary, naming the step once on a model call row', () => {
     const rows = buildTraceRows(
       [
         storedEvent(
@@ -80,7 +87,26 @@ describe('TracePanel', () => {
     expect(buttons[0]).toHaveAccessibleName(
       '1 12:00:00 +0.0s run_started Started Tool error, Live run',
     );
-    expect(buttons[1]).toHaveAccessibleName('2 12:00:00 +0.4s Step 1 model_call Model call 1');
+    expect(buttons[1]).toHaveAccessibleName('2 12:00:00 +0.4s model_call Model call 1');
+  });
+
+  it('labels the step on rows indented under a model call', () => {
+    const rows = buildTraceRows(
+      [
+        storedEvent(1, { type: 'model_call', callId: 'call_1', step: 2, providerName: 'scripted' }),
+        storedEvent(2, {
+          type: 'tool_call',
+          callId: 'call_2',
+          toolName: 'lookup_charge',
+          arguments: { chargeId: 'ch_1042' },
+        }),
+      ],
+      [],
+    );
+    render(<TracePanel rows={rows} />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons[0]?.textContent).not.toContain('Step 2');
+    expect(buttons[1]?.textContent).toContain('Step 2');
   });
 
   it('renders agent text as text, never as HTML', () => {
