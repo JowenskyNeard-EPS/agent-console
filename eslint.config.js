@@ -43,4 +43,18 @@ export default tseslint.config(
       globals: globals.node,
     },
   },
+  // Source files stay under 300 lines (20-code-style.mdc).
+  {
+    files: ['**/*.{ts,tsx}'],
+    rules: {
+      'max-lines': ['error', { max: 300 }],
+    },
+  },
+  // Tests are exempt from the line limit.
+  {
+    files: ['**/*.test.{ts,tsx}', 'e2e/**/*.ts'],
+    rules: {
+      'max-lines': 'off',
+    },
+  },
 );
