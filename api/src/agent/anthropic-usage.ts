@@ -28,7 +28,7 @@ export function trackStreamUsage(
   event: Anthropic.MessageStreamEvent,
 ): void {
   if (event.type === 'message_start') {
-    copyStartUsage(reportedUsage, event.message.usage);
+    copyMessageUsage(reportedUsage, event.message.usage);
     return;
   }
   if (event.type === 'message_delta') {
@@ -36,7 +36,7 @@ export function trackStreamUsage(
   }
 }
 
-function copyStartUsage(reportedUsage: ReportedUsage, usage: Anthropic.Usage): void {
+function copyMessageUsage(reportedUsage: ReportedUsage, usage: Anthropic.Usage): void {
   reportedUsage.hasReport = true;
   reportedUsage.inputTokens = usage.input_tokens;
   reportedUsage.cacheCreationInputTokens = usage.cache_creation_input_tokens ?? 0;
@@ -68,5 +68,28 @@ export function buildUsageStep(reportedUsage: ReportedUsage): ModelStep {
     kind: 'usage',
     inputTokens: reportedUsage.inputTokens + cachedInputTokens,
     outputTokens: reportedUsage.outputTokens,
+  };
+}
+
+// Builds the usage step from a finished reply's own usage.
+export function buildMessageUsageStep(usage: Anthropic.Usage): ModelStep {
+  const reportedUsage = createReportedUsage();
+  copyMessageUsage(reportedUsage, usage);
+  return buildUsageStep(reportedUsage);
+}
+
+// A reply cut off part-way has reported its input but not its real output total, which the API
+// sends only near the end. The output cap is the most it could have produced, so the budget counts
+// that rather than undercount.
+export function buildCutOffUsageStep(
+  reportedUsage: ReportedUsage,
+  maxOutputTokens: number,
+): ModelStep {
+  const cachedInputTokens =
+    reportedUsage.cacheCreationInputTokens + reportedUsage.cacheReadInputTokens;
+  return {
+    kind: 'usage',
+    inputTokens: reportedUsage.inputTokens + cachedInputTokens,
+    outputTokens: maxOutputTokens,
   };
 }

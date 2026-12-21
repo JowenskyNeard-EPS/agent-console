@@ -73,6 +73,26 @@ describe('anthropic provider', () => {
     expect(steps.map((step) => step.kind)).toEqual(['usage', 'text']);
   });
 
+  it('reads no tool call from a reply the output cap cut off in the middle of one', async () => {
+    const fake = createFakeAnthropicFetch([
+      messageReply({
+        content: [
+          { type: 'text', text: 'I will look up the charge.' },
+          { type: 'tool_use', id: MODEL_TOOL_USE_ID, name: 'lookup_charge', input: {} },
+        ],
+        stopReason: 'max_tokens',
+        inputTokens: 300,
+        outputTokens: 512,
+      }),
+    ]);
+    const steps = await collectSteps(buildProvider(fake.fetch), firstTurn);
+
+    expect(steps).toEqual([
+      { kind: 'usage', inputTokens: 300, outputTokens: 512 },
+      { kind: 'text', text: 'I will look up the charge.' },
+    ]);
+  });
+
   it('sends the output cap, the model and strict tool schemas on every call', async () => {
     const fake = createFakeAnthropicFetch([endTurnReply(), endTurnReply()]);
     const provider = buildProvider(fake.fetch, { maxOutputTokens: 321, model: 'model-from-env' });
@@ -239,37 +259,40 @@ describe('anthropic provider', () => {
       vi.useRealTimers();
     });
 
-    it('reports the input tokens of a reply cut off by a dropped connection, then fails', async () => {
+    it('counts the input tokens and the output cap for a reply cut off by a dropped connection', async () => {
       const fake = createFakeAnthropicFetch([
         cutStreamReply({ ending: 'connection_drop', inputTokens: 1200 }),
       ]);
       const turn = await collectUntilFailure(buildProvider(fake.fetch), firstTurn);
 
-      expect(turn.steps).toEqual([{ kind: 'usage', inputTokens: 1200, outputTokens: 1 }]);
+      expect(turn.steps).toEqual([{ kind: 'usage', inputTokens: 1200, outputTokens: 512 }]);
       expect(turn.error).toBeInstanceOf(LiveProviderError);
     });
 
-    it('reports input and cached tokens when the API sends an error part-way through', async () => {
+    it('counts input, cached tokens and the output cap when the API sends an error part-way through', async () => {
       const fake = createFakeAnthropicFetch([
         cutStreamReply({ ending: 'error_event', inputTokens: 800, cacheReadInputTokens: 5000 }),
       ]);
       const turn = await collectUntilFailure(buildProvider(fake.fetch), firstTurn);
 
-      expect(turn.steps).toEqual([{ kind: 'usage', inputTokens: 5800, outputTokens: 1 }]);
+      expect(turn.steps).toEqual([{ kind: 'usage', inputTokens: 5800, outputTokens: 512 }]);
       expect(turn.error).toBeInstanceOf(LiveProviderError);
       expectNoSecret(turn.error);
     });
 
-    it('reports the output total the API sent before the reply was cut off', async () => {
+    it('counts the output cap, not the smaller output total the API sent before the cut', async () => {
       const fake = createFakeAnthropicFetch([
         cutStreamReply({ ending: 'connection_drop', inputTokens: 600, reportedOutputTokens: 350 }),
       ]);
-      const turn = await collectUntilFailure(buildProvider(fake.fetch), firstTurn);
+      const turn = await collectUntilFailure(
+        buildProvider(fake.fetch, { maxOutputTokens: 2048 }),
+        firstTurn,
+      );
 
-      expect(turn.steps).toEqual([{ kind: 'usage', inputTokens: 600, outputTokens: 350 }]);
+      expect(turn.steps).toEqual([{ kind: 'usage', inputTokens: 600, outputTokens: 2048 }]);
     });
 
-    it('reports the usage of a reply stopped part-way, then fails', async () => {
+    it('counts the input tokens and the output cap for a reply stopped part-way', async () => {
       const fake = createFakeAnthropicFetch([cutStreamReply({ ending: 'hang', inputTokens: 900 })]);
       const controller = new AbortController();
       const pending = collectUntilFailure(buildProvider(fake.fetch), firstTurn, controller.signal);
@@ -277,12 +300,12 @@ describe('anthropic provider', () => {
       controller.abort();
       const turn = await pending;
 
-      expect(turn.steps).toEqual([{ kind: 'usage', inputTokens: 900, outputTokens: 1 }]);
+      expect(turn.steps).toEqual([{ kind: 'usage', inputTokens: 900, outputTokens: 512 }]);
       expect(turn.error).toBeInstanceOf(LiveProviderError);
       expect(fake.requests[0]?.signal?.aborted).toBe(true);
     });
 
-    it('times out a reply that stops arriving 60 seconds after the call began, and reports its usage', async () => {
+    it('times out a reply that stops arriving 60 seconds after the call began, and counts its usage', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       const fake = createFakeAnthropicFetch([cutStreamReply({ ending: 'hang', inputTokens: 700 })]);
       let isSettled = false;
@@ -297,9 +320,40 @@ describe('anthropic provider', () => {
       await vi.advanceTimersByTimeAsync(1);
       const turn = await pending;
 
-      expect(turn.steps).toEqual([{ kind: 'usage', inputTokens: 700, outputTokens: 1 }]);
+      expect(turn.steps).toEqual([{ kind: 'usage', inputTokens: 700, outputTokens: 512 }]);
       expect(turn.error).toBeInstanceOf(LiveProviderError);
       expect(turn.error.message).toContain('timed out after 60 seconds');
+    });
+
+    it('says a call was stopped, not timed out, when a stop and the time limit land together', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const fake = createFakeAnthropicFetch([cutStreamReply({ ending: 'hang', inputTokens: 700 })]);
+      const controller = new AbortController();
+      const pending = collectUntilFailure(buildProvider(fake.fetch), firstTurn, controller.signal);
+      await vi.advanceTimersByTimeAsync(LIVE_REQUEST_TIMEOUT_MS - 1);
+      controller.abort();
+      vi.advanceTimersByTime(1);
+      const turn = await pending;
+
+      expect(turn.steps).toEqual([{ kind: 'usage', inputTokens: 700, outputTokens: 512 }]);
+      expect(turn.error.message).toBe('Anthropic request aborted.');
+    });
+
+    it.each<[string, FakeReply]>([
+      ['finished reply', endTurnReply()],
+      [
+        'reply cut off by a dropped connection',
+        cutStreamReply({ ending: 'connection_drop', inputTokens: 100 }),
+      ],
+    ])('leaves no timer behind after a %s', async (_label, reply) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const fake = createFakeAnthropicFetch([reply]);
+      const turn = drainTurn(buildProvider(fake.fetch), firstTurn);
+      await vi.advanceTimersByTimeAsync(0);
+      await turn;
+
+      expect(fake.requests).toHaveLength(1);
+      expect(vi.getTimerCount()).toBe(0);
     });
 
     it.each<[string, FakeReply]>([
@@ -375,6 +429,15 @@ async function collectSteps(
     steps.push(step);
   }
   return steps;
+}
+
+// Reads a turn to its end, whether it finishes or fails.
+async function drainTurn(provider: ModelProvider, messages: ConversationMessage[]): Promise<void> {
+  try {
+    await collectSteps(provider, messages);
+  } catch {
+    return;
+  }
 }
 
 type FailedTurn = { steps: ModelStep[]; error: Error };

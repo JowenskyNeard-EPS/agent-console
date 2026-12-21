@@ -180,7 +180,7 @@ describe('run loop with a live-style provider', () => {
     await finished;
     const events = await readEvents(store, 'run-stop-usage');
 
-    expect(await usageStore.readUsage(todayUtc())).toEqual({ inputTokens: 900, outputTokens: 1 });
+    expect(await usageStore.readUsage(todayUtc())).toEqual({ inputTokens: 900, outputTokens: 256 });
     expect(events.at(-1)).toMatchObject({ type: 'run_interrupted', reason: 'user_stop' });
   });
 
@@ -210,7 +210,7 @@ describe('run loop with a live-style provider', () => {
 
       expect(await usageStore.readUsage(todayUtc())).toEqual({
         inputTokens: 1000,
-        outputTokens: 1,
+        outputTokens: 256,
       });
       expect((await readEvents(store, 'run-cut')).at(-1)).toMatchObject({
         type: 'run_failed',
@@ -222,6 +222,22 @@ describe('run loop with a live-style provider', () => {
       });
     },
   );
+
+  it('ends with incomplete_turn and runs no tool when the output cap cuts off a tool call', async () => {
+    const fake = createFakeAnthropicFetch([
+      messageReply({
+        content: [{ type: 'tool_use', id: 'toolu_cut', name: 'lookup_charge', input: {} }],
+        stopReason: 'max_tokens',
+      }),
+    ]);
+    await runAgent(
+      liveOptions({ runId: 'run-cut-tool', modelProvider: fakeAnthropicProvider(fake.fetch) }),
+    );
+    const events = await readEvents(store, 'run-cut-tool');
+
+    expect(events.some((event) => event.type === 'tool_call')).toBe(false);
+    expect(events.at(-1)).toMatchObject({ type: 'run_failed', errorCode: 'incomplete_turn' });
+  });
 
   it('records usage a provider reports before it fails, then ends with provider_error', async () => {
     const modelProvider: ModelProvider = {

@@ -14,6 +14,10 @@ export function startCallDeadline(
   const controller = new AbortController();
   let isTimedOut = false;
   const timer = setTimeout(() => {
+    // A call the person already stopped did not time out.
+    if (controller.signal.aborted) {
+      return;
+    }
     isTimedOut = true;
     controller.abort();
   }, timeoutMs);
