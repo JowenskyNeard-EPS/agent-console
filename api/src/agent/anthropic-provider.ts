@@ -9,6 +9,14 @@ import {
   type ToolName,
 } from '@console/shared';
 import { z } from 'zod';
+import {
+  buildCutOffUsageStep,
+  buildMessageUsageStep,
+  createReportedUsage,
+  trackStreamUsage,
+  type ReportedUsage,
+} from './anthropic-usage.js';
+import { startCallDeadline } from './call-deadline.js';
 import type {
   ConversationMessage,
   ModelProvider,
@@ -36,6 +44,7 @@ const SYSTEM_PROMPT = [
 const NO_SUMMARY_TEXT = 'The agent finished without a summary.';
 
 // A hung call would hold the single live slot, so it gives up well before the SDK's 10 minutes.
+// The limit covers the whole call, from sending the request to the end of the streamed reply.
 export const LIVE_REQUEST_TIMEOUT_MS = 60_000;
 
 const toolArgumentsSchema = z.record(z.string(), JsonValueSchema);
@@ -83,33 +92,68 @@ async function* streamLiveTurn(
   live: LiveContext,
   request: ModelRequest,
 ): AsyncGenerator<ModelStep> {
-  const response = await sendRequest(live, request);
+  const reportedUsage = createReportedUsage();
+  let response: ApiMessage;
+  try {
+    response = await receiveMessage(live, request, reportedUsage);
+  } catch (error) {
+    // A call that fails, times out or is stopped after its reply started can still cost tokens.
+    // Its usage goes to the run loop first, so the daily budget counts it.
+    if (reportedUsage.hasReport) {
+      yield buildCutOffUsageStep(reportedUsage, live.settings.maxOutputTokens);
+    }
+    throw error;
+  }
   // Usage comes first so it is recorded even if the run loop stops reading after a tool call.
-  yield readUsage(response);
+  // A finished reply carries its own final counts, so those are used rather than the stream's.
+  yield buildMessageUsageStep(response.usage);
   for (const step of readResponseSteps(response)) {
     yield step;
   }
 }
 
-async function sendRequest(live: LiveContext, request: ModelRequest): Promise<ApiMessage> {
+// The reply is streamed only to learn its usage as it arrives. Steps are read from the whole reply.
+async function receiveMessage(
+  live: LiveContext,
+  request: ModelRequest,
+  reportedUsage: ReportedUsage,
+): Promise<ApiMessage> {
+  const deadline = startCallDeadline(request.signal, LIVE_REQUEST_TIMEOUT_MS);
   try {
-    return await live.client.messages.create(
-      {
-        model: live.settings.model,
-        max_tokens: live.settings.maxOutputTokens,
-        system: SYSTEM_PROMPT,
-        tools: live.tools,
-        tool_choice: { type: 'auto', disable_parallel_tool_use: true },
-        messages: buildApiMessages(request.messages),
-      },
-      { signal: request.signal },
-    );
+    const stream = live.client.messages.stream(buildRequestBody(live, request), {
+      signal: deadline.signal,
+    });
+    stream.on('streamEvent', (event) => {
+      trackStreamUsage(reportedUsage, event);
+    });
+    return await stream.finalMessage();
   } catch (error) {
-    throw new LiveProviderError(describeFailure(error));
+    const isStopped = request.signal?.aborted === true;
+    throw new LiveProviderError(describeFailure(error, isStopped, deadline.hasTimedOut()));
+  } finally {
+    deadline.clear();
   }
 }
 
-function describeFailure(error: unknown): string {
+function buildRequestBody(live: LiveContext, request: ModelRequest): Anthropic.MessageStreamParams {
+  return {
+    model: live.settings.model,
+    max_tokens: live.settings.maxOutputTokens,
+    system: SYSTEM_PROMPT,
+    tools: live.tools,
+    tool_choice: { type: 'auto', disable_parallel_tool_use: true },
+    messages: buildApiMessages(request.messages),
+  };
+}
+
+// A stop that lands at the same moment as the time limit is described as a stop, as the run is.
+function describeFailure(error: unknown, isStopped: boolean, hasTimedOut: boolean): string {
+  if (isStopped) {
+    return 'Anthropic request aborted.';
+  }
+  if (hasTimedOut) {
+    return `Anthropic request timed out after ${LIVE_REQUEST_TIMEOUT_MS / 1000} seconds.`;
+  }
   if (error instanceof Anthropic.APIUserAbortError) {
     return 'Anthropic request aborted.';
   }
@@ -122,18 +166,11 @@ function describeFailure(error: unknown): string {
   return 'Anthropic request failed before a response.';
 }
 
-function readUsage(response: ApiMessage): ModelStep {
-  const usage = response.usage;
-  const cachedInputTokens =
-    (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0);
-  return {
-    kind: 'usage',
-    inputTokens: usage.input_tokens + cachedInputTokens,
-    outputTokens: usage.output_tokens,
-  };
-}
-
 function readResponseSteps(response: ApiMessage): ModelStep[] {
+  // The output cap can end a reply in the middle of a tool call, and the SDK then drops the
+  // arguments it had not finished. No tool call is read from such a reply, so the run loop sees an
+  // incomplete turn.
+  const isCutOff = response.stop_reason === 'max_tokens';
   const steps: ModelStep[] = [];
   let hasToolCall = false;
   let lastText = '';
@@ -142,7 +179,7 @@ function readResponseSteps(response: ApiMessage): ModelStep[] {
       steps.push({ kind: 'text', text: block.text });
       lastText = block.text;
     }
-    if (block.type === 'tool_use') {
+    if (block.type === 'tool_use' && !isCutOff) {
       // block.id is the model's own id. It is dropped here; the run loop assigns the server's id.
       steps.push(readToolCall(block.name, block.input));
       hasToolCall = true;
