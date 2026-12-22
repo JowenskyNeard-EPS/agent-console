@@ -5,15 +5,17 @@ import Fastify, {
   type FastifyServerOptions,
 } from 'fastify';
 import type { ModelProvider } from './agent/model-provider.js';
-import type { SpendLimits } from './agent/spend-limits.js';
 import type { EventStore } from './events/event-store.js';
 import { LIMIT_DEFAULTS } from './limits-config.js';
+import type { LiveAccess } from './live/live-access.js';
+import { createLiveSessionDesk, type LiveSessionDesk } from './live/live-session-desk.js';
 import { createRunRateLimiter } from './limits/run-rate-limiter.js';
 import type { StartLimits } from './limits/start-limits.js';
 import { createVisitorRunTracker } from './limits/visitor-run-tracker.js';
 import { buildTrustProxy, withPrivateRequestLog } from './client-address.js';
 import { sendApiError } from './routes/api-response.js';
 import { registerEventStreamRoute } from './routes/event-stream-route.js';
+import { registerLiveRoutes } from './routes/live-routes.js';
 import { registerRunRoutes } from './routes/runs-routes.js';
 import { registerWebDist } from './routes/web-dist.js';
 import { createStreamGate, type StreamGate } from './routes/stream-gate.js';
@@ -28,13 +30,17 @@ const DEFAULT_MAX_STREAM_SECONDS = 300;
 export const DEFAULT_MAX_STORED_RUNS = 2000;
 // Fastify's default of 100 rejects the id before the schema and writes the raw URL.
 export const ROUTE_PARAM_LIMIT = 256;
+// Wrong live passcodes per visitor. A right one does not count.
+const PASSCODE_ATTEMPTS_PER_MINUTE = 3;
+const PASSCODE_ATTEMPTS_PER_HOUR = 10;
 
 export type BuildAppOptions = {
   logger: FastifyServerOptions['logger'];
   eventStore: EventStore;
+  // The scripted provider every visitor gets.
   modelProvider: ModelProvider;
-  // Set only for the live provider: caps model calls and daily tokens, one run at a time.
-  spendLimits?: SpendLimits;
+  // Set only when MODEL_PROVIDER is live. Live opens for one browser at a time, by passcode.
+  live?: LiveAccess;
   maxActiveRuns?: number;
   maxOpenStreams?: number;
   flushIntervalMs?: number;
@@ -73,8 +79,11 @@ type ApiRouteDeps = {
   approvalDesk: ApprovalDesk;
   streamGate: StreamGate;
   startLimits: StartLimits;
+  liveSessions: LiveSessionDesk;
+  live: LiveAccess | undefined;
   settings: AppSettings;
   reportError: (error: unknown) => void;
+  now: () => number;
 };
 
 export function buildApp(options: BuildAppOptions): FastifyInstance {
@@ -105,21 +114,32 @@ export function buildApp(options: BuildAppOptions): FastifyInstance {
     approvalDesk,
     reportError,
     maxActiveRuns: settings.maxActiveRuns,
-    spendLimits: options.spendLimits,
+    live: options.live,
+  });
+  const now = options.now ?? Date.now;
+  const liveSessions = createLiveSessionDesk({
+    windowMs: options.live?.windowMs ?? 0,
+    now,
+    onSessionEnd: () => {
+      registry.stopLiveRuns();
+    },
   });
   const streamGate = createStreamGate({
     maxOpenStreams: settings.maxOpenStreams,
     maxOpenStreamsPerVisitor: settings.maxOpenStreamsPerVisitor,
   });
-  registerShutdown(app, registry, streamGate, notifyingStore);
+  registerShutdown(app, { registry, streamGate, eventStore: notifyingStore, liveSessions });
   registerApiRoutes(app, {
     notifyingStore,
     registry,
     approvalDesk,
     streamGate,
-    startLimits: createStartLimits(settings, registry, options.now ?? Date.now),
+    startLimits: createStartLimits(settings, registry, now),
+    liveSessions,
+    live: options.live,
     settings,
     reportError,
+    now,
   });
   if (options.webDistPath !== undefined) {
     registerWebDist(app, options.webDistPath);
@@ -164,17 +184,20 @@ function createStartLimits(
   };
 }
 
-function registerShutdown(
-  app: FastifyInstance,
-  registry: RunRegistry,
-  streamGate: StreamGate,
-  eventStore: NotifyingEventStore,
-): void {
+type ShutdownParts = {
+  registry: RunRegistry;
+  streamGate: StreamGate;
+  eventStore: NotifyingEventStore;
+  liveSessions: LiveSessionDesk;
+};
+
+function registerShutdown(app: FastifyInstance, parts: ShutdownParts): void {
   app.addHook('preClose', async () => {
-    registry.abortAll();
-    streamGate.closeAll();
-    await registry.waitUntilIdle();
-    await eventStore.close();
+    parts.liveSessions.shutdown();
+    parts.registry.abortAll();
+    parts.streamGate.closeAll();
+    await parts.registry.waitUntilIdle();
+    await parts.eventStore.close();
   });
 }
 
@@ -191,11 +214,21 @@ function registerApiRoutes(app: FastifyInstance, deps: ApiRouteDeps): void {
         approvalDesk: deps.approvalDesk,
         maxStoredRuns: deps.settings.maxStoredRuns,
         startLimits: deps.startLimits,
+        liveSessions: deps.liveSessions,
         storedRunWatch: createStoredRunWatch({
           maxStoredRuns: deps.settings.maxStoredRuns,
           warn: (details) => {
             routes.log.warn(details, 'Stored runs reached 90% of MAX_STORED_RUNS');
           },
+        }),
+      });
+      registerLiveRoutes(routes, {
+        live: deps.live,
+        liveSessions: deps.liveSessions,
+        passcodeAttempts: createRunRateLimiter({
+          runsPerMinute: PASSCODE_ATTEMPTS_PER_MINUTE,
+          runsPerHour: PASSCODE_ATTEMPTS_PER_HOUR,
+          now: deps.now,
         }),
       });
       registerEventStreamRoute(routes, {

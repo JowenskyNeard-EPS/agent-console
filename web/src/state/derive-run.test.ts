@@ -9,6 +9,7 @@ import {
   outcomeSummaryText,
   REFUND_BEFORE_STOP_TEXT,
   refundStatusText,
+  stoppedText,
 } from './run-copy.js';
 import { failureCauseText } from './failure-copy.js';
 import { formatDaysAgo } from './days-ago.js';
@@ -157,6 +158,17 @@ describe('derived run view', () => {
       'Run complete. No action taken.',
     );
     expect(announcementFor('interrupted', [])).toBe('Run stopped.');
+  });
+
+  it('says why a run stopped when the live window closed', () => {
+    const userStop = storedEvent(2, { type: 'run_interrupted', reason: 'user_stop' });
+    const windowClosed = storedEvent(2, { type: 'run_interrupted', reason: 'live_window_closed' });
+
+    expect(stoppedText([userStop])).toBe('Run stopped.');
+    expect(stoppedText([windowClosed])).toBe('Run stopped: the live window closed.');
+    expect(announcementFor('interrupted', [windowClosed])).toBe(
+      'Run stopped: the live window closed.',
+    );
   });
 
   it('counts days from the scenario reference date', () => {

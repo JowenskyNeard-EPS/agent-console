@@ -13,6 +13,22 @@ Complete this checklist in the live-provider task.
 
 The daily budget (`LIVE_DAILY_TOKEN_BUDGET`) counts the tokens the API reports, including for calls that fail, time out or are stopped after their reply has started. Such a cut-off call counts its input tokens plus `LIVE_MAX_OUTPUT_TOKENS` as output, so the count can run over the real spend but not under it. A call that fails before its reply starts counts nothing. Keep the provider's monthly limit as the hard cap.
 
+## Live toggle on the host
+
+The live model stays closed for every visitor. It opens only for the browser that enters the passcode, and closes on its own after `LIVE_WINDOW_MINUTES` (default 15), stopping a live run still going. Details are in `docs/api.md` (Live toggle).
+
+Do this only after the spend checklist above is done, apart from its toggle line.
+
+1. In the host dashboard, set `LIVE_PASSCODE` to a long random value (12 to 200 characters, for example 32 from a password manager's generator, not used anywhere else). Wrong guesses are limited per visitor, not across visitors, so many addresses could keep guessing a short or guessable one. For another window length, also set `LIVE_WINDOW_MINUTES` (1 to 60). Then set `MODEL_PROVIDER=live` and the other live values. A missing or invalid value stops startup and the log names it, never its content.
+2. From a second browser or a private window, open the site. It shows "Live model: closed." and the demo banner, and a run's trace says "Demo run".
+3. In your browser, enter the passcode. It shows "Live model: open in this browser" with time left and the live banner. Start a run: its trace says "Live run". Check the second browser still gets "Demo run".
+4. Start a live run and leave it waiting (for example at an approval). When the window ends, the run stops with "Run stopped: the live window closed." and the control shows closed. Record the date, then tick the toggle line in the spend checklist.
+5. A wrong passcode three times in a minute answers "Too many tries". That limit is per visitor and resets on restart.
+
+The session lives in server memory only, so a restart or redeploy closes it. The page notices when the tab comes back into view or a run starts, and says the live model closed on its own.
+
+To try live on your own machine, use Chrome or Firefox: the session cookie is marked Secure, and Safari may drop it on `http://127.0.0.1`. The passcode, the session token and the key never appear in events, the database, error bodies or logs.
+
 ## Secrets inventory
 
 ## Deploy (Render)

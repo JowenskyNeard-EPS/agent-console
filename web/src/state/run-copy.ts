@@ -74,6 +74,19 @@ export function refundStatusText(events: StoredEvent[]): string {
   return NO_REFUND_TEXT;
 }
 
+// The live window closing stops a run the same way Stop does, so it says why.
+export function stoppedText(events: StoredEvent[]): string {
+  if (isStoppedByLiveWindow(events)) {
+    return 'Run stopped: the live window closed.';
+  }
+  return 'Run stopped.';
+}
+
+export function isStoppedByLiveWindow(events: StoredEvent[]): boolean {
+  const last = events[events.length - 1];
+  return last?.type === 'run_interrupted' && last.reason === 'live_window_closed';
+}
+
 export function isApprovalCancelled(events: StoredEvent[]): boolean {
   if (!hasPendingApproval(events)) {
     return false;
@@ -95,7 +108,7 @@ export function announcementFor(state: RunUiState, events: StoredEvent[]): strin
     case 'done':
       return doneAnnouncement(events);
     case 'interrupted':
-      return 'Run stopped.';
+      return stoppedText(events);
     case 'error':
       return errorAnnouncement(events);
     default: {

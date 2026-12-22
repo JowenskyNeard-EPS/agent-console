@@ -2,6 +2,18 @@ import { randomUUID } from 'node:crypto';
 import type { ModelProvider } from '../agent/model-provider.js';
 import type { SpendLimits } from '../agent/spend-limits.js';
 import { PROVIDER_ERROR_MESSAGE, runAgent } from '../agent/run-agent.js';
+import {
+  abortAllRuns,
+  countActiveLiveRuns,
+  countActiveRuns,
+  isRunActive,
+  retireRun,
+  stopActiveRun,
+  stopLiveRuns,
+  waitUntilIdle,
+  type ActiveRun,
+  type RunMode,
+} from './active-runs.js';
 import type { ApprovalDesk } from './approval-desk.js';
 import type { NotifyingEventStore } from './event-notifier.js';
 
@@ -10,20 +22,22 @@ const START_WAIT_MS = 10000;
 export type StartRunResult =
   { ok: true; runId: string } | { ok: false; error: 'demo_busy' | 'live_busy' | 'run_not_started' };
 
-type ActiveRun = {
-  abortController: AbortController;
-  finished: Promise<void>;
-  isActive: boolean;
-};
+export type { RunMode } from './active-runs.js';
 
 type RunRegistryOptions = {
   eventStore: NotifyingEventStore;
+  // The scripted provider every visitor gets.
   modelProvider: ModelProvider;
   approvalDesk: ApprovalDesk;
   reportError: (error: unknown) => void;
   maxActiveRuns: number;
-  // Set only for the live provider. It also limits the server to one active run.
-  spendLimits?: SpendLimits;
+  // Set only when MODEL_PROVIDER is live. Live runs are capped, and one runs at a time.
+  live?: LiveRunSetup;
+};
+
+export type LiveRunSetup = {
+  modelProvider: ModelProvider;
+  spendLimits: SpendLimits;
 };
 
 type RunRegistryContext = {
@@ -31,9 +45,10 @@ type RunRegistryContext = {
   runs: Map<string, ActiveRun>;
 };
 
-type StartRequest = {
+export type StartRequest = {
   scenarioId: string;
   retryOf: string | null;
+  mode: RunMode;
 };
 
 type RunLaunch = {
@@ -51,10 +66,13 @@ type Startup = {
 export type RunBusyReason = 'demo_busy' | 'live_busy';
 
 export type RunRegistry = {
-  startRun(scenarioId: string, retryOf: string | null): Promise<StartRunResult>;
+  startRun(request: StartRequest): Promise<StartRunResult>;
   // The same check startRun makes first, so a route can test it before its own limits.
-  busyReason(): RunBusyReason | null;
+  busyReason(mode: RunMode): RunBusyReason | null;
   stopRun(runId: string): boolean;
+  // Called when the live window ends: every live run stops with run_interrupted.
+  stopLiveRuns(): void;
+  isLiveRun(runId: string): boolean;
   activeRunCount(): number;
   isRunActive(runId: string): boolean;
   abortAll(): void;
@@ -67,14 +85,20 @@ export function createRunRegistry(options: RunRegistryOptions): RunRegistry {
     runs: new Map(),
   };
   return {
-    startRun(scenarioId: string, retryOf: string | null): Promise<StartRunResult> {
-      return startRegisteredRun(context, { scenarioId, retryOf });
+    startRun(request: StartRequest): Promise<StartRunResult> {
+      return startRegisteredRun(context, request);
     },
-    busyReason(): RunBusyReason | null {
-      return readBusyReason(context);
+    busyReason(mode: RunMode): RunBusyReason | null {
+      return readBusyReason(context, mode);
     },
     stopRun(runId: string): boolean {
       return stopActiveRun(context.runs, runId);
+    },
+    stopLiveRuns(): void {
+      stopLiveRuns(context.runs);
+    },
+    isLiveRun(runId: string): boolean {
+      return context.runs.get(runId)?.mode === 'live';
     },
     activeRunCount(): number {
       return countActiveRuns(context.runs);
@@ -96,20 +120,23 @@ function startRegisteredRun(
   request: StartRequest,
 ): Promise<StartRunResult> {
   // Reserve before any await so two starts cannot both pass the cap.
-  const busyReason = readBusyReason(context);
+  const busyReason = readBusyReason(context, request.mode);
   if (busyReason !== null) {
     return Promise.resolve({ ok: false, error: busyReason });
   }
+  if (request.mode === 'live' && context.options.live === undefined) {
+    return Promise.resolve({ ok: false, error: 'run_not_started' });
+  }
   const runId = randomUUID();
   const abortController = new AbortController();
-  const activeRun = reserveRun(context.runs, runId, abortController);
+  const activeRun = reserveRun(context.runs, runId, { mode: request.mode, abortController });
   const startup = beginAgentRun(context, { runId, abortController, request });
   activeRun.finished = startup.finished;
   return confirmRunStarted(context, runId, startup);
 }
 
-function readBusyReason(context: RunRegistryContext): RunBusyReason | null {
-  if (context.options.spendLimits !== undefined && countActiveRuns(context.runs) >= 1) {
+function readBusyReason(context: RunRegistryContext, mode: RunMode): RunBusyReason | null {
+  if (mode === 'live' && countActiveLiveRuns(context.runs) >= 1) {
     return 'live_busy';
   }
   if (countActiveRuns(context.runs) >= context.options.maxActiveRuns) {
@@ -121,10 +148,11 @@ function readBusyReason(context: RunRegistryContext): RunBusyReason | null {
 function reserveRun(
   runs: Map<string, ActiveRun>,
   runId: string,
-  abortController: AbortController,
+  reservation: { mode: RunMode; abortController: AbortController },
 ): ActiveRun {
   const activeRun: ActiveRun = {
-    abortController,
+    mode: reservation.mode,
+    abortController: reservation.abortController,
     finished: Promise.resolve(),
     isActive: true,
   };
@@ -139,15 +167,16 @@ function beginAgentRun(context: RunRegistryContext, launch: RunLaunch): Startup 
     START_WAIT_MS,
     waitAbort.signal,
   );
+  const live = launch.request.mode === 'live' ? context.options.live : undefined;
   const finished = runAgent({
     runId: launch.runId,
     scenarioId: launch.request.scenarioId,
     retryOf: launch.request.retryOf,
     eventStore: context.options.eventStore,
-    modelProvider: context.options.modelProvider,
+    modelProvider: live?.modelProvider ?? context.options.modelProvider,
     approvalDesk: context.options.approvalDesk,
-    spendLimits: context.options.spendLimits,
-    mode: context.options.spendLimits === undefined ? 'demo' : 'live',
+    spendLimits: live?.spendLimits,
+    mode: live === undefined ? 'demo' : 'live',
     signal: launch.abortController.signal,
     reportError: context.options.reportError,
   }).then(
@@ -197,56 +226,4 @@ async function confirmRunStarted(
     return { ok: false, error: 'run_not_started' };
   }
   return { ok: true, runId };
-}
-
-function stopActiveRun(runs: Map<string, ActiveRun>, runId: string): boolean {
-  const activeRun = runs.get(runId);
-  if (activeRun === undefined || !activeRun.isActive) {
-    return false;
-  }
-  if (activeRun.abortController.signal.aborted) {
-    return false;
-  }
-  activeRun.abortController.abort();
-  return true;
-}
-
-function retireRun(runs: Map<string, ActiveRun>, runId: string): void {
-  const activeRun = runs.get(runId);
-  if (activeRun === undefined) {
-    return;
-  }
-  activeRun.isActive = false;
-  runs.delete(runId);
-}
-
-function countActiveRuns(runs: Map<string, ActiveRun>): number {
-  let count = 0;
-  for (const activeRun of runs.values()) {
-    if (activeRun.isActive) {
-      count += 1;
-    }
-  }
-  return count;
-}
-
-function isRunActive(runs: Map<string, ActiveRun>, runId: string): boolean {
-  return runs.get(runId)?.isActive === true;
-}
-
-function abortAllRuns(runs: Map<string, ActiveRun>): void {
-  for (const activeRun of runs.values()) {
-    if (!activeRun.isActive || activeRun.abortController.signal.aborted) {
-      continue;
-    }
-    activeRun.abortController.abort();
-  }
-}
-
-async function waitUntilIdle(runs: Map<string, ActiveRun>): Promise<void> {
-  const pending: Promise<void>[] = [];
-  for (const activeRun of runs.values()) {
-    pending.push(activeRun.finished);
-  }
-  await Promise.all(pending);
 }

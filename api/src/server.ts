@@ -47,7 +47,7 @@ export async function startServer(env: NodeJS.ProcessEnv = process.env): Promise
     logger: true,
     eventStore,
     modelProvider: modelSetup.modelProvider,
-    spendLimits: modelSetup.spendLimits,
+    live: modelSetup.live,
     webDistPath: settings.webDistPath,
     maxStoredRuns: settings.maxStoredRuns,
     ...limitsConfig,

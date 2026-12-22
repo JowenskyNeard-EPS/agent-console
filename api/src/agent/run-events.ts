@@ -4,6 +4,7 @@ import type { ToolResult } from '../tools/tool.js';
 import { findInjectionSignals } from './injection-guard.js';
 import type { RunAgentOptions, RunContext, ToolCallStep } from './run-agent-types.js';
 import type { SpendLimitFailure } from './spend-limits.js';
+import { readStopReason } from './stop-signal.js';
 
 const TOOL_NOT_AVAILABLE_MESSAGE = 'issue_refund cannot run without the approval gate.';
 const REFUND_BLOCKED_MESSAGE = 'The refund was blocked: no matching approval was found.';
@@ -118,7 +119,7 @@ export async function appendCompleted(
 export async function appendInterrupted(options: RunAgentOptions): Promise<void> {
   await appendEvent(options, {
     type: 'run_interrupted',
-    reason: 'user_stop',
+    reason: readStopReason(options.signal),
   });
 }
 

@@ -31,6 +31,8 @@ const FixedApiErrorSchema = z.strictObject({
     'not_found',
     'approval_not_pending',
     'amount_not_allowed',
+    'passcode_incorrect',
+    'live_session_required',
   ]),
 });
 

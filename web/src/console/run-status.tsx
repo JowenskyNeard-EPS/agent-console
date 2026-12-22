@@ -4,13 +4,7 @@ import { APPROVAL_CANCELLED_TEXT } from '../state/run-copy.js';
 import { ApprovalCard, type ApprovalRequestEvent, type DecideApproval } from './ApprovalCard.js';
 import type { RunUiState } from '../state/run-state.js';
 import type { SessionNotice } from './useRunSession.js';
-import {
-  BUSY_TEXT,
-  RECONNECTING_TEXT,
-  STOPPED_TEXT,
-  STREAM_ERROR_TEXT,
-  STREAM_FAILED_TEXT,
-} from './labels.js';
+import { BUSY_TEXT, RECONNECTING_TEXT, STREAM_ERROR_TEXT, STREAM_FAILED_TEXT } from './labels.js';
 
 type RunStatusProps = {
   state: RunUiState;
@@ -18,6 +12,7 @@ type RunStatusProps = {
   outcomeText: string | null;
   failureText: string | null;
   refundText: string;
+  stoppedText: string;
   approvalCancelled: boolean;
   approval: ApprovalRequestEvent | null;
   decisionText: string | null;
@@ -48,6 +43,7 @@ export function RunStatus(status: RunStatusProps): ReactElement {
       <OutcomeLine state={status.state} text={status.outcomeText} lineRef={status.outcomeRef} />
       <StoppedNotice
         state={status.state}
+        stoppedText={status.stoppedText}
         approvalCancelled={status.approvalCancelled}
         refundText={status.refundText}
       />
@@ -76,10 +72,12 @@ function GuardNotice({ text }: { text: string | null }): ReactElement | null {
 
 function StoppedNotice({
   state,
+  stoppedText,
   approvalCancelled,
   refundText,
 }: {
   state: RunUiState;
+  stoppedText: string;
   approvalCancelled: boolean;
   refundText: string;
 }): ReactElement | null {
@@ -88,7 +86,7 @@ function StoppedNotice({
   }
   return (
     <Notice tone="warning">
-      <p>{STOPPED_TEXT}</p>
+      <p>{stoppedText}</p>
       {approvalCancelled ? <p>{APPROVAL_CANCELLED_TEXT}</p> : null}
       <p>{refundText}</p>
     </Notice>

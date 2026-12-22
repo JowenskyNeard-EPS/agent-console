@@ -142,6 +142,9 @@ describe('trace summaries', () => {
 
   it('summarizes run_interrupted, run_failed and guard_flagged', () => {
     expect(summaryOf({ type: 'run_interrupted', reason: 'user_stop' })).toBe('Run stopped');
+    expect(summaryOf({ type: 'run_interrupted', reason: 'live_window_closed' })).toBe(
+      'Run stopped: the live window closed',
+    );
     expect(
       summaryOf({ type: 'run_failed', errorCode: 'provider_error', message: 'Internal detail' }),
     ).toBe('Run failed: provider_error');

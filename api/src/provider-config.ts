@@ -1,3 +1,4 @@
+import { MAX_PASSCODE_LENGTH } from '@console/shared';
 import { z } from 'zod';
 
 export type LiveProviderConfig = {
@@ -7,6 +8,9 @@ export type LiveProviderConfig = {
   maxOutputTokens: number;
   maxSteps: number;
   dailyTokenBudget: number;
+  // Live stays closed until someone enters this passcode, and then only for their browser.
+  passcode: string;
+  windowMinutes: number;
 };
 
 export type ProviderConfig = { kind: 'scripted' } | LiveProviderConfig;
@@ -25,7 +29,13 @@ const LIVE_VARIABLE_NAMES = [
   'LIVE_MAX_OUTPUT_TOKENS',
   'LIVE_MAX_STEPS',
   'LIVE_DAILY_TOKEN_BUDGET',
+  'LIVE_PASSCODE',
+  'LIVE_WINDOW_MINUTES',
 ] as const;
+
+export const DEFAULT_LIVE_WINDOW_MINUTES = 15;
+const MIN_PASSCODE_LENGTH = 12;
+const MAX_WINDOW_MINUTES = 60;
 
 const providerChoiceSchema = z.enum(['scripted', 'live']);
 
@@ -39,6 +49,15 @@ const liveEnvironmentSchema = z.object({
   LIVE_MAX_OUTPUT_TOKENS: positiveLimitSchema,
   LIVE_MAX_STEPS: positiveLimitSchema,
   LIVE_DAILY_TOKEN_BUDGET: positiveLimitSchema,
+  // Not trimmed: the passcode is compared exactly as it was set. The upper limit is the same
+  // one the passcode route and field accept, so a valid passcode can always be entered.
+  LIVE_PASSCODE: z.string().min(MIN_PASSCODE_LENGTH).max(MAX_PASSCODE_LENGTH),
+  LIVE_WINDOW_MINUTES: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_WINDOW_MINUTES)
+    .default(DEFAULT_LIVE_WINDOW_MINUTES),
 });
 
 export function readProviderConfig(env: NodeJS.ProcessEnv): ProviderConfig {
@@ -75,6 +94,8 @@ function readLiveConfig(env: NodeJS.ProcessEnv): LiveProviderConfig {
     maxOutputTokens: parsed.data.LIVE_MAX_OUTPUT_TOKENS,
     maxSteps: parsed.data.LIVE_MAX_STEPS,
     dailyTokenBudget: parsed.data.LIVE_DAILY_TOKEN_BUDGET,
+    passcode: parsed.data.LIVE_PASSCODE,
+    windowMinutes: parsed.data.LIVE_WINDOW_MINUTES,
   };
 }
 
