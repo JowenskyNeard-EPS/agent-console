@@ -14,6 +14,8 @@ Change: demo limits add start notices for rate_limited, with the server's wait i
 
 Change: the live model control in the Case card (section 3), the live banner, a live approval refused for another browser (section 6), and a run stopped because the live window closed (sections 4 and 7).
 
+Change: light and dark themes, with a System, Light, Dark theme control in the header (sections 2, 10 and 11).
+
 ## Contents
 
 1. Principles
@@ -45,7 +47,7 @@ Desktop, 1024px and wider: two columns. Main column about two thirds, inspector 
 
 ```text
 +--------------------------------------------------------------+
-| Agent Console       [Demo mode]                    [ Ready ] |
+| Agent Console [Demo mode] Theme [System|Light|Dark]  [Ready] |
 +---------------------------------------+----------------------+
 | CASE                                  | [Trace] [Developer]  |
 | Scenario [ Duplicate charge     v ]   |                      |
@@ -68,6 +70,8 @@ Below 1024px: one column with three tabs: Run, Trace, Developer. Minimum support
 On mobile, while the state is awaiting_approval and the user is on another tab, the Run tab shows a "Needs your decision" badge. The badge is a button that switches to the approval card.
 
 Landmarks: header (banner), main (headings "Case" and "Run" as h2), aside (complementary, "Inspector" with tabs Trace and Developer). Below 1024px the Run, Trace and Developer tabs sit in a nav landmark labelled "Sections". One h1: "Agent Console".
+
+Theme control: in the header, between the banner and the status pill. A group labelled "Theme" with three toggle buttons (aria-pressed): "System", "Light" and "Dark". System is the default and follows the device's light or dark setting; Light and Dark override it. The pressed button shows a check mark, so its state never rests on color; every button keeps room for the mark, so a choice never changes the header's width. The choice is kept in this browser (localStorage) and applied before the first paint, so the page never shows the wrong theme first. If storage is blocked, the choice lasts until the page reloads. Changing the theme is not announced and does not move focus.
 
 On desktop the Developer tab is selected by default; the Trace tab is one click away. On mobile the tabs are Run, Trace, Developer, in that order. The sketch above shows the Trace tab as an example.
 
@@ -238,7 +242,7 @@ Scenario titles and descriptions: section 3.
 
 ## 10. Keyboard and focus
 
-Tab order: skip link, scenario picker, primary action, live passcode field and its button (or Close live model), run area (tool rows, approval card), inspector tabs, trace or developer content.
+Tab order: skip link, theme control (System, Light, Dark), scenario picker, primary action, live passcode field and its button (or Close live model), run area (tool rows, approval card), inspector tabs, trace or developer content.
 
 - Focus moves as shown in the Focus column of section 4. Elements that receive programmatic focus use `tabindex="-1"` and a visible focus ring.
 - After Approve or Reject, focus goes to the summary row.
@@ -251,16 +255,17 @@ Tab order: skip link, scenario picker, primary action, live passcode field and i
 - One polite live region for the whole app. No other aria-live regions.
 - Streaming text appends in place without animation. The spinner and any pulse stop under `prefers-reduced-motion`.
 - Reserved space: the run area has a minimum height of 24rem, and the approval card sits in the same flow so its arrival does not shift the header, case card or primary slot.
-- Contrast meets WCAG AA. Light theme only in M1.
+- Contrast meets WCAG AA in the light and dark themes: text 4.5:1, large text 3:1; focus rings, control borders and icons 3:1 against what they sit on. Every color in `tokens.css` has a light and a dark value.
 
 ## 12. Design tokens and components to vendor
 
 Vendor only what this spec uses. Map the names below to the design system's real tokens when copying.
 
-- Colors: surface, surface-raised, text, text-muted, border, accent, success, warning, danger, focus-ring.
+- Colors: surface, surface-raised, text, text-muted, border, border-control, accent, accent-fill, text-on-accent, success, warning, danger, danger-fill, text-on-danger, focus-ring, disabled-fill, text-disabled, event-type colors for trace rows (event-run, event-model, event-text, event-tool, event-approval, event-outcome, event-failure, event-guard), each with a light and a dark value.
+- Shadows: shadow-card, shadow-raised.
 - Scale: spacing, type sizes, radius.
 - Components: Button (primary, secondary, danger), Badge or status pill, Card, Text field (number and text), Select, Notice (info, warning, error), Disclosure.
 
 ## 13. Not in M1
 
-Dark mode, a theme toggle, a timeline trace view, the 30-second recording, internationalization, authentication UI beyond the live-mode passcode.
+A timeline trace view, the 30-second recording, internationalization, authentication UI beyond the live-mode passcode.

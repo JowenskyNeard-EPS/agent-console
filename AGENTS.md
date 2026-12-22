@@ -55,10 +55,9 @@ Merged:
 - Trace view: the flat trace list (`web/src/console/TracePanel.tsx`) shows plain-word summaries built from each event's fields (`web/src/state/trace-summaries.ts`), time since the run started, rows grouped and indented by model call step, and a "Needs attention" icon and text on failed tools, guard flags, failed runs and stopped runs. Web only; no event or schema change.
 - Demo limits: per-visitor run-start rate limits (`429 rate_limited` with `Retry-After`), a per-visitor active-run cap (`429 visitor_busy`) and stream cap, and env-settable global caps and approval timeout, validated at startup (`api/src/limits-config.ts`). Web shows plain start notices. Runbook covers resetting the database and checking `TRUST_PROXY_HOPS`.
 - Live toggle: with `MODEL_PROVIDER=live`, live stays closed until someone enters `LIVE_PASSCODE`, and then opens only for that browser (an HttpOnly, Secure, SameSite=Strict session cookie, token held in memory) for `LIVE_WINDOW_MINUTES` (default 15). Every other visitor stays scripted. When the window ends or is closed, a live run still going stops with `run_interrupted` reason `live_window_closed`. Live approvals need the session (`403 live_session_required`). Wrong passcodes are limited per visitor. Code: `api/src/live/`, `api/src/routes/live-routes.ts`, `web/src/console/LiveControl.tsx`. The runbook's toggle line stays unticked until verified on Render.
+- Themes: light and dark tokens in `web/src/styles/tokens.css` and a System, Light, Dark control in the header (`web/src/console/ThemeControl.tsx`). The choice is kept in localStorage and applied by an inline script in `web/index.html` before the first paint. Light looks as before except a 3:1 `--border-control` on inputs, selects and secondary buttons. `tokens-contrast.test.ts` checks AA in every theme path.
 
-Next:
-
-- Final deploy
+Next: final deploy.
 
 Held: Evals (on hold at the maintainer's word, not cut).
 
@@ -74,7 +73,7 @@ Held: Evals (on hold at the maintainer's word, not cut).
 - A pending approval is held in memory per run. Stop voids it, a restart closes the run, and it expires after `APPROVAL_TIMEOUT_MS`, default 10 minutes (`approval_expired`), so an abandoned run frees its active-run slot.
 - A visitor is the client address (`request.ip`), kept in memory only, never in events, the database, error bodies or logs. `TRUST_PROXY_HOPS` decides how many proxy hops to trust; never trust every proxy.
 - Public demo uses the scripted provider. A live model is spend-capped, closed by default, and opens only for the passcode session for a short window.
-- One tokens file (`web/src/styles/tokens.css`) holds all colors, spacing and type.
+- One tokens file (`web/src/styles/tokens.css`) holds all colors (a light and a dark value each), spacing and type.
 - Host: Render, single service with a persistent disk (deployed and verified: disk persists across redeploys, streaming works through the proxy).
 - No Docker, no router or state library, no CSS framework.
 

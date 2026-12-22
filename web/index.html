@@ -3,6 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Applies a stored Light or Dark choice before the first paint. The key matches
+      // web/src/console/theme-choice.ts. No colors here: tokens.css holds them all.
+      (function () {
+        try {
+          var themeChoice = window.localStorage.getItem('agent-console-theme');
+          if (themeChoice === 'light' || themeChoice === 'dark') {
+            document.documentElement.setAttribute('data-theme', themeChoice);
+          }
+        } catch (error) {
+          // Storage can be blocked; the page then follows the system theme.
+        }
+      })();
+    </script>
     <title>Agent Console</title>
   </head>
   <body>

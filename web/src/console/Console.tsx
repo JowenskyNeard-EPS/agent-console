@@ -24,6 +24,7 @@ import { DEMO_BANNER } from './labels.js';
 import { LIVE_BANNER, LIVE_ENDED_ANNOUNCEMENT } from './live-copy.js';
 import { MainColumn } from './MainColumn.js';
 import { MobileTabs } from './MobileTabs.js';
+import { ThemeControl } from './ThemeControl.js';
 import { useFocusOnState, type MobileTab } from './useFocusOnState.js';
 import { useNarrowScreen } from './useNarrowScreen.js';
 import { useLiveSession, type LiveSession } from './useLiveSession.js';
@@ -122,6 +123,7 @@ function ConsoleHeader(props: {
     <header className="header-bar">
       <h1>Agent Console</h1>
       <p className="demo-banner">{props.isLiveOpen ? LIVE_BANNER : DEMO_BANNER}</p>
+      <ThemeControl />
       <div className="status-slot">
         <StatusPill state={props.state} />
       </div>
