@@ -211,4 +211,9 @@ pre {
   .console-columns {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  /* When the pill wraps onto its own row, it lines up with the rest of the header. */
+  .status-slot {
+    margin-left: 0;
+  }
 }
