@@ -20,6 +20,10 @@ Change: the Developer view shows one state map and keeps the transition table in
 
 Change: the Case card drops the scenario hint, charge text is plain language, the live model sits in a closed disclosure, the select uses a drawn chevron, and motion is short and eased (sections 3, 9 and 11).
 
+Change: the page is dark by default, even on a light device; System follows the device and is stored like Light and Dark (section 2).
+
+Change: colors follow the Storybook palette, near-black and warm neutrals with lime only for the primary action, focus and selected states; status colors keep their own hues and icons (section 12).
+
 ## Contents
 
 1. Principles
@@ -75,7 +79,7 @@ On mobile, while the state is awaiting_approval and the user is on another tab, 
 
 Landmarks: header (banner), main (headings "Case" and "Run" as h2), aside (complementary, "Inspector" with tabs Trace and Developer). Below 1024px the Run, Trace and Developer tabs sit in a nav landmark labelled "Sections". One h1: "Agent Console".
 
-Theme control: in the header, between the banner and the status pill. A group labelled "Theme" with three toggle buttons (aria-pressed): "System", "Light" and "Dark". System is the default and follows the device's light or dark setting; Light and Dark override it. The pressed button shows a check mark, so its state never rests on color; every button keeps room for the mark, so a choice never changes the header's width. The choice is kept in this browser (localStorage) and applied before the first paint, so the page never shows the wrong theme first. If storage is blocked, the choice lasts until the page reloads. Changing the theme is not announced and does not move focus.
+Theme control: in the header, between the banner and the status pill. A group labelled "Theme" with three toggle buttons (aria-pressed): "System", "Light" and "Dark". Dark is the default: with nothing stored the page is dark, even when the device is set to light, and Dark is the pressed button on a first visit. System follows the device's light or dark setting, and Light and Dark override it. The pressed button shows a check mark, so its state never rests on color; every button keeps room for the mark, so a choice never changes the header's width. The choice, System included, is kept in this browser (localStorage) and applied before the first paint, so the page never shows the wrong theme first. If storage is blocked, the page starts dark and a choice lasts until the page reloads. Changing the theme is not announced and does not move focus.
 
 On desktop the Developer tab is selected by default; the Trace tab is one click away. On mobile the tabs are Run, Trace, Developer, in that order. The sketch above shows the Trace tab as an example.
 

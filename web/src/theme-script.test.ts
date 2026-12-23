@@ -4,8 +4,8 @@ import { cwd } from 'node:process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { THEME_STORAGE_KEY } from './console/theme-choice.js';
 
-// The inline script in index.html sets data-theme before the first paint, so a stored choice
-// never shows the wrong theme first.
+// The inline script in index.html sets data-theme before the first paint, so the page never
+// shows the wrong theme first. Nothing stored means dark.
 
 const INDEX_HTML = readFileSync(join(cwd(), 'index.html'), 'utf8');
 const HEAD_HTML = INDEX_HTML.slice(INDEX_HTML.indexOf('<head>'), INDEX_HTML.indexOf('</head>'));
@@ -61,10 +61,27 @@ describe('index.html theme script', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 
-  it('sets no attribute for System or an unknown value', () => {
-    window.localStorage.setItem(THEME_STORAGE_KEY, 'sepia');
+  it('sets data-theme="dark" when nothing is stored', () => {
+    expect(runInlineScript()).toEqual([]);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+  });
+
+  it('sets data-theme from a stored Light choice', () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'light');
+    expect(runInlineScript()).toEqual([]);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+  });
+
+  it('sets no attribute for a stored System choice, so the page follows the device', () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'system');
     expect(runInlineScript()).toEqual([]);
     expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+  });
+
+  it('treats an unknown stored value as nothing stored, which is dark', () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'sepia');
+    expect(runInlineScript()).toEqual([]);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 
   it('leaves no global variable behind', () => {
@@ -73,17 +90,18 @@ describe('index.html theme script', () => {
     // Page scripts run in jsdom's own global, so a second script there checks for a leak.
     const probe = document.createElement('script');
     probe.dataset.testTheme = 'true';
-    probe.textContent = 'document.documentElement.dataset.leakCheck = typeof themeChoice;';
+    probe.textContent =
+      "document.documentElement.dataset.leakCheck = typeof themeChoice + ',' + typeof storedChoice;";
     document.head.append(probe);
-    expect(document.documentElement.dataset.leakCheck).toBe('undefined');
+    expect(document.documentElement.dataset.leakCheck).toBe('undefined,undefined');
     delete document.documentElement.dataset.leakCheck;
   });
 
-  it('survives blocked storage without throwing', () => {
+  it('survives blocked storage without throwing, and stays dark', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new DOMException('Storage is blocked', 'SecurityError');
     });
     expect(runInlineScript()).toEqual([]);
-    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 });

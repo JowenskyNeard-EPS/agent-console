@@ -4,16 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
-      // Applies a stored Light or Dark choice before the first paint. The key matches
+      // Applies the theme before the first paint: dark when nothing is stored, a stored Light or
+      // Dark choice, or no attribute for System, which follows the device. The key matches
       // web/src/console/theme-choice.ts. No colors here: tokens.css holds them all.
       (function () {
+        var themeChoice = 'dark';
         try {
-          var themeChoice = window.localStorage.getItem('agent-console-theme');
-          if (themeChoice === 'light' || themeChoice === 'dark') {
-            document.documentElement.setAttribute('data-theme', themeChoice);
+          var storedChoice = window.localStorage.getItem('agent-console-theme');
+          if (storedChoice === 'system' || storedChoice === 'light' || storedChoice === 'dark') {
+            themeChoice = storedChoice;
           }
         } catch (error) {
-          // Storage can be blocked; the page then follows the system theme.
+          // Storage can be blocked; the page then stays dark.
+        }
+        if (themeChoice !== 'system') {
+          document.documentElement.setAttribute('data-theme', themeChoice);
         }
       })();
     </script>
