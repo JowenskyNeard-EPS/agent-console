@@ -9,9 +9,9 @@
 }
 
 .button--primary {
-  background: var(--accent);
-  color: var(--surface-raised);
-  border-color: var(--accent);
+  background: var(--accent-fill);
+  color: var(--text-on-accent);
+  border-color: var(--accent-fill);
 }
 
 .button--secondary,
@@ -21,16 +21,21 @@
   color: var(--text);
 }
 
+.button--secondary {
+  border-color: var(--border-control);
+}
+
 .button--danger {
-  background: var(--danger);
-  color: var(--surface-raised);
-  border-color: var(--danger);
+  background: var(--danger-fill);
+  color: var(--text-on-danger);
+  border-color: var(--danger-fill);
 }
 
 .button:disabled {
-  background: var(--surface);
-  color: var(--text-muted);
+  background: var(--disabled-fill);
+  color: var(--text-disabled);
   border-color: var(--border);
+  cursor: not-allowed;
 }
 
 .tab-button[aria-selected='true'] {
@@ -107,7 +112,7 @@
   max-width: 100%;
   color: var(--text);
   background: var(--surface-raised);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-sm);
   padding: 0 var(--space-2);
 }
@@ -241,7 +246,7 @@ dd {
   font: inherit;
   color: var(--text);
   background: var(--surface-raised);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-sm);
   padding: 0 var(--space-2);
 }
@@ -269,4 +274,41 @@ dd {
 
 .live-control p {
   margin: 0;
+}
+
+/* Theme control: the pressed option shows a check mark, so the state never rests on color. */
+.theme-control {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.theme-control-label {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.theme-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.theme-option[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+/* Every option keeps room for the mark, so choosing one never changes the header's width. */
+.theme-option[aria-pressed='false'] .theme-check {
+  visibility: hidden;
+}
+
+.theme-check {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
 }

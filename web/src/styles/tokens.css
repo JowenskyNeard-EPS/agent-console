@@ -1,15 +1,37 @@
 /* Rename or remap these to restyle the whole app. */
+/* Light theme: the default, and data-theme="light". */
 :root {
+  color-scheme: light;
+
   --surface: #f6f7f9;
   --surface-raised: #ffffff;
   --text: #1a1a1a;
   --text-muted: #3f4450;
   --border: #c5c8d0;
+  --border-control: #7f8490;
   --accent: #0b3d91;
+  --accent-fill: #0b3d91;
+  --text-on-accent: #ffffff;
   --success: #0b5d2e;
   --warning: #6b4a00;
   --danger: #8d1d2c;
+  --danger-fill: #8d1d2c;
+  --text-on-danger: #ffffff;
   --focus-ring: #0b3d91;
+  --disabled-fill: #f6f7f9;
+  --text-disabled: #3f4450;
+
+  --event-run: #5d6270;
+  --event-model: #6a3fc4;
+  --event-text: #5d6270;
+  --event-tool: #0b6b78;
+  --event-approval: #6b4a00;
+  --event-outcome: #0b5d2e;
+  --event-failure: #8d1d2c;
+  --event-guard: #6b4a00;
+
+  --shadow-card: 0 1px 2px rgba(16, 18, 24, 0.06);
+  --shadow-raised: 0 6px 20px rgba(16, 18, 24, 0.1);
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -28,4 +50,79 @@
   --radius-sm: 0.25rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
+}
+
+/* Dark theme, chosen by the system (no data-theme attribute). Keep it identical to the
+   data-theme="dark" block below; tokens-contrast.test.ts checks that they match. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    --surface: #101114;
+    --surface-raised: #18191d;
+    --text: #e6e8ec;
+    --text-muted: #a3a8b3;
+    --border: #2f3238;
+    --border-control: #747985;
+    --accent: #86a8ff;
+    --accent-fill: #3a62cc;
+    --text-on-accent: #ffffff;
+    --success: #5fd08f;
+    --warning: #f0b44c;
+    --danger: #ff8a94;
+    --danger-fill: #b9323f;
+    --text-on-danger: #ffffff;
+    --focus-ring: #86a8ff;
+    --disabled-fill: #2a2c31;
+    --text-disabled: #858a95;
+    --disabled-fill: #2a2c31;
+    --text-disabled: #858a95;
+
+    --event-run: #a3a8b3;
+    --event-model: #b89cff;
+    --event-text: #a3a8b3;
+    --event-tool: #5cc8d6;
+    --event-approval: #f0b44c;
+    --event-outcome: #5fd08f;
+    --event-failure: #ff8a94;
+    --event-guard: #f0b44c;
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-raised: 0 6px 20px rgba(0, 0, 0, 0.55);
+  }
+}
+
+/* Dark theme, chosen in the theme control. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --surface: #101114;
+  --surface-raised: #18191d;
+  --text: #e6e8ec;
+  --text-muted: #a3a8b3;
+  --border: #2f3238;
+  --border-control: #747985;
+  --accent: #86a8ff;
+  --accent-fill: #3a62cc;
+  --text-on-accent: #ffffff;
+  --success: #5fd08f;
+  --warning: #f0b44c;
+  --danger: #ff8a94;
+  --danger-fill: #b9323f;
+  --text-on-danger: #ffffff;
+  --focus-ring: #86a8ff;
+  --disabled-fill: #2a2c31;
+  --text-disabled: #858a95;
+
+  --event-run: #a3a8b3;
+  --event-model: #b89cff;
+  --event-text: #a3a8b3;
+  --event-tool: #5cc8d6;
+  --event-approval: #f0b44c;
+  --event-outcome: #5fd08f;
+  --event-failure: #ff8a94;
+  --event-guard: #f0b44c;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-raised: 0 6px 20px rgba(0, 0, 0, 0.55);
 }
