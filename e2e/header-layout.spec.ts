@@ -43,16 +43,23 @@ const PHONE_VIEWPORTS = [MOBILE, { width: 390, height: 844 }];
 
 type TabEdge = { name: string; box: Box };
 
+// All five tab boxes come from one layout read, so a shift between reads cannot split a row.
 async function readMobileTabs(page: Page): Promise<TabEdge[]> {
-  const tabs = page.locator('.mobile-tabs [role="tab"]');
-  const tabCount = await tabs.count();
-  expect(tabCount).toBe(5);
-  const tabEdges: TabEdge[] = [];
-  for (let index = 0; index < tabCount; index += 1) {
-    const tab = tabs.nth(index);
-    tabEdges.push({ name: (await tab.textContent()) ?? '', box: await readBox(tab) });
-  }
-  return tabEdges;
+  // A string expression, because the e2e tsconfig has no DOM types.
+  const tabEdges: unknown = await page.evaluate(`Array.from(
+    document.querySelectorAll('.mobile-tabs [role="tab"]'),
+    (tab) => {
+      const rect = tab.getBoundingClientRect();
+      return {
+        name: tab.textContent ?? '',
+        box: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+      };
+    },
+  )`);
+  expect(Array.isArray(tabEdges)).toBe(true);
+  const mobileTabs = tabEdges as TabEdge[];
+  expect(mobileTabs).toHaveLength(5);
+  return mobileTabs;
 }
 
 // Groups tabs whose tops are within SAME_ROW_OFFSET_PX; each row keeps the tabs' order.
