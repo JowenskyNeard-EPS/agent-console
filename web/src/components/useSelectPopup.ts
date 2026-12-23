@@ -4,11 +4,17 @@ import {
   findTypeaheadIndex,
   getMovedIndex,
   getOpeningIndex,
+  getPopupPlacement,
   isTypeaheadKey,
-  shouldOpenUpward,
+  type PopupPlacement,
 } from './select-keys.js';
 
 const TYPEAHEAD_RESET_MS = 500;
+// The tallest the popup grows, the same 16rem as .select-popup's max-height in components.css.
+const POPUP_MAX_HEIGHT_REM = 16;
+// One spacing step (--space-1), the gap between the field and the popup in components.css.
+const POPUP_GAP_REM = 0.25;
+const FALLBACK_ROOT_FONT_SIZE_PX = 16;
 
 export type SelectOption = {
   value: string;
@@ -32,6 +38,8 @@ type SelectPopupInput = {
 export type SelectPopup = {
   isOpen: boolean;
   isOpenUpward: boolean;
+  // Null until the first open measures the room; the stylesheet's cap applies until then.
+  popupMaxHeightPx: number | null;
   activeIndex: number;
   selectedIndex: number;
   toggle: () => void;
@@ -46,7 +54,7 @@ type Typeahead = { typedText: string; resetTimeoutId: number | undefined };
 
 export function useSelectPopup(input: SelectPopupInput): SelectPopup {
   const [isOpenChosen, setIsOpenChosen] = useState(false);
-  const [isOpenUpward, setIsOpenUpward] = useState(false);
+  const [placement, setPlacement] = useState<PopupPlacement | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const { wrapRef, triggerRef, popupRef } = input.refs;
   const typeaheadRef = useRef<Typeahead>({ typedText: '', resetTimeoutId: undefined });
@@ -72,7 +80,7 @@ export function useSelectPopup(input: SelectPopupInput): SelectPopup {
     if (input.isDisabled) {
       return;
     }
-    setIsOpenUpward(measureOpenUpward(triggerRef.current, popupRef.current));
+    setPlacement(measurePlacement(triggerRef.current, popupRef.current));
     setActiveIndex(nextActiveIndex);
     setIsOpenChosen(true);
   }
@@ -180,7 +188,8 @@ export function useSelectPopup(input: SelectPopupInput): SelectPopup {
 
   return {
     isOpen,
-    isOpenUpward,
+    isOpenUpward: placement?.isOpenUpward ?? false,
+    popupMaxHeightPx: placement?.maxHeightPx ?? null,
     activeIndex,
     selectedIndex,
     toggle,
@@ -192,17 +201,33 @@ export function useSelectPopup(input: SelectPopupInput): SelectPopup {
   };
 }
 
-function measureOpenUpward(trigger: HTMLElement | null, popup: HTMLElement | null): boolean {
+function measurePlacement(
+  trigger: HTMLElement | null,
+  popup: HTMLElement | null,
+): PopupPlacement | null {
   if (trigger === null || popup === null) {
-    return false;
+    return null;
   }
   const triggerBox = trigger.getBoundingClientRect();
-  return shouldOpenUpward({
+  const rootFontSizePx = readRootFontSizePx();
+  const maxHeightCapPx = POPUP_MAX_HEIGHT_REM * rootFontSizePx;
+  // The full list height up to the cap. A height fitted on an earlier open must not shrink it, so
+  // this reads the content height plus the borders rather than the popup's current box.
+  const borderHeightPx = popup.offsetHeight - popup.clientHeight;
+  const popupHeightPx = Math.min(popup.scrollHeight + borderHeightPx, maxHeightCapPx);
+  return getPopupPlacement({
     triggerTopPx: triggerBox.top,
     triggerBottomPx: triggerBox.bottom,
-    popupHeightPx: popup.offsetHeight,
+    popupHeightPx,
     viewportHeightPx: window.innerHeight,
+    maxHeightCapPx,
+    gapPx: POPUP_GAP_REM * rootFontSizePx,
   });
+}
+
+function readRootFontSizePx(): number {
+  const fontSizePx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+  return Number.isFinite(fontSizePx) && fontSizePx > 0 ? fontSizePx : FALLBACK_ROOT_FONT_SIZE_PX;
 }
 
 function useCloseOnOutsidePointer(

@@ -2,7 +2,7 @@ import type { NewEvent, StoredEvent } from '@console/shared';
 import { describe, expect, it } from 'vitest';
 import { reduceRun } from './run-state.js';
 import { storedEvent } from './sample-events.js';
-import { buildToolRows, type ToolRowView } from './tool-rows.js';
+import { buildToolRows, REFUND_FAILED_LABEL, type ToolRowView } from './tool-rows.js';
 
 describe('refund tool row', () => {
   it('reads as a proposal waiting for a decision while the run awaits approval', () => {
@@ -59,6 +59,82 @@ describe('refund tool row', () => {
       event(5, { type: 'run_interrupted', reason: 'user_stop' }),
     ];
     expectNotIssued(refundRow(events));
+  });
+});
+
+describe('tool row labels after a result', () => {
+  it('reads as a failed refund when an approved refund comes back with ok false', () => {
+    const events = [
+      ...waitingEvents(),
+      approvedDecision(4),
+      failedRefundResult(5),
+      event(6, {
+        type: 'run_failed',
+        errorCode: 'refund_blocked',
+        message: 'The refund was blocked.',
+      }),
+    ];
+    const row = refundRow(events);
+    expect(REFUND_FAILED_LABEL).toBe('Refund failed');
+    expect(row).toMatchObject({
+      label: REFUND_FAILED_LABEL,
+      statusText: 'failed',
+      failureText: 'Tool failed: Refund blocked (simulated)',
+    });
+    expect(row.label).not.toContain('Issued');
+  });
+
+  it('keeps the issued label for a successful refund', () => {
+    const events = [
+      ...waitingEvents(),
+      approvedDecision(4),
+      refundResult(5),
+      completed(6, 'refund_issued'),
+    ];
+    expect(refundRow(events)).toMatchObject({
+      label: 'Issued refund (mock)',
+      statusText: 'ok',
+      failureText: null,
+    });
+  });
+
+  it('keeps the issued label while an approved refund is still running', () => {
+    const events = [...waitingEvents(), approvedDecision(4)];
+    expect(refundRow(events)).toMatchObject({
+      label: 'Issued refund (mock)',
+      statusText: 'running',
+    });
+  });
+
+  it('keeps the lookup label when a lookup fails', () => {
+    const events = [
+      event(1, {
+        type: 'run_started',
+        scenarioId: 'duplicate_charge',
+        mode: 'demo',
+        retryOf: null,
+      }),
+      event(2, {
+        type: 'tool_call',
+        callId: 'call_lookup',
+        toolName: 'lookup_charge',
+        arguments: { chargeId: 'ch_1042' },
+      }),
+      event(3, {
+        type: 'tool_result',
+        callId: 'call_lookup',
+        toolName: 'lookup_charge',
+        ok: false,
+        output: null,
+        errorMessage: 'Billing system timed out (simulated)',
+      }),
+    ];
+    const rows = buildToolRows(events, reduceRun(events).state);
+    expect(rows[0]).toMatchObject({
+      label: 'Looked up charge',
+      statusText: 'failed',
+      failureText: 'Tool failed: Billing system timed out (simulated)',
+    });
   });
 });
 
@@ -134,6 +210,17 @@ function refundResult(id: number): StoredEvent {
     ok: true,
     output: { refundId: 'refund_run_test_call_refund', chargeId: 'ch_1042', amountCents: 4800 },
     errorMessage: null,
+  });
+}
+
+function failedRefundResult(id: number): StoredEvent {
+  return event(id, {
+    type: 'tool_result',
+    callId: 'call_refund',
+    toolName: 'issue_refund',
+    ok: false,
+    output: null,
+    errorMessage: 'Refund blocked (simulated)',
   });
 }
 

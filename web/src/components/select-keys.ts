@@ -81,3 +81,25 @@ export function shouldOpenUpward(box: {
   const roomAbovePx = box.triggerTopPx;
   return roomBelowPx < box.popupHeightPx && roomAbovePx > roomBelowPx;
 }
+
+export type PopupPlacement = {
+  isOpenUpward: boolean;
+  maxHeightPx: number;
+};
+
+// Where the popup opens and how tall it may grow. It opens upward by the rule above. Its height is
+// the smaller of the cap and the room on the side it opens toward, less the gap between the field
+// and the popup, so it never runs past the viewport edge. Taller content scrolls inside the list.
+export function getPopupPlacement(box: {
+  triggerTopPx: number;
+  triggerBottomPx: number;
+  popupHeightPx: number;
+  viewportHeightPx: number;
+  maxHeightCapPx: number;
+  gapPx: number;
+}): PopupPlacement {
+  const isOpenUpward = shouldOpenUpward(box);
+  const roomPx = isOpenUpward ? box.triggerTopPx : box.viewportHeightPx - box.triggerBottomPx;
+  const fittedHeightPx = Math.floor(Math.min(box.maxHeightCapPx, roomPx - box.gapPx));
+  return { isOpenUpward, maxHeightPx: Math.max(0, fittedHeightPx) };
+}

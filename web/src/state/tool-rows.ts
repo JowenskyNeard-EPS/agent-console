@@ -24,6 +24,8 @@ const TOOL_LABELS: Record<ToolName, string> = {
 export const REFUND_PROPOSED_LABEL = 'Refund proposed';
 export const WAITING_FOR_DECISION_TEXT = 'waiting for your decision';
 export const NOT_COMPLETED_TEXT = 'Not completed';
+// A refund call whose result came back with ok false never issued anything.
+export const REFUND_FAILED_LABEL = 'Refund failed';
 
 export function buildToolRows(events: StoredEvent[], state: RunUiState): ToolRowView[] {
   const rows: ToolRowView[] = [];
@@ -53,7 +55,7 @@ function buildToolRow(
   return {
     callId: toolCall.callId,
     toolName: toolCall.toolName,
-    label: toolLabel(toolCall.toolName),
+    label: toolRowLabel(toolCall.toolName, toolResult),
     statusText: toolStatusText(toolResult, state),
     durationText: toolDurationText(toolCall, toolResult),
     failureText: toolFailureText(toolResult),
@@ -61,6 +63,17 @@ function buildToolRow(
     resultJson: toolResultJson(toolResult),
     arrivedAt: toolCall.at,
   };
+}
+
+function toolRowLabel(
+  toolName: ToolName,
+  toolResult: (StoredEvent & { type: 'tool_result' }) | null,
+): string {
+  const refundFailed = toolName === 'issue_refund' && toolResult !== null && !toolResult.ok;
+  if (refundFailed) {
+    return REFUND_FAILED_LABEL;
+  }
+  return toolLabel(toolName);
 }
 
 // After an approval, the refund call keeps its usual label while the mock refund runs. A rejection

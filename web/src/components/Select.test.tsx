@@ -7,6 +7,7 @@ import {
   findTypeaheadIndex,
   getMovedIndex,
   getOpeningIndex,
+  getPopupPlacement,
   shouldOpenUpward,
 } from './select-keys.js';
 
@@ -20,6 +21,7 @@ const OPTIONS = [
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 function Harness(props: { disabled?: boolean; onChange?: (value: string) => void }): ReactElement {
@@ -280,6 +282,17 @@ describe('Select', () => {
     render(<Harness />);
     expect(fireEvent.mouseDown(trigger())).toBe(false);
   });
+
+  it('fits the popup height to the room left below the field when it opens', () => {
+    render(<Harness />);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(420);
+    vi.spyOn(trigger(), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 300, 320, 44));
+    expect(listbox().style.maxHeight).toBe('');
+    trigger().focus();
+    press('ArrowDown');
+    // 420 - 344 leaves 76px below the field, less the 4px gap (0.25rem at 16px).
+    expect(listbox().style.maxHeight).toBe('72px');
+  });
 });
 
 describe('select key rules', () => {
@@ -310,5 +323,69 @@ describe('select key rules', () => {
     expect(shouldOpenUpward({ ...cramped, viewportHeightPx: 740 })).toBe(true);
     const tiny = { triggerTopPx: 20, triggerBottomPx: 64, popupHeightPx: 256 };
     expect(shouldOpenUpward({ ...tiny, viewportHeightPx: 200 })).toBe(false);
+  });
+});
+
+describe('popup placement', () => {
+  const sizes = { popupHeightPx: 240, maxHeightCapPx: 256, gapPx: 4 };
+
+  it('keeps the cap below the field when there is plenty of room', () => {
+    const placement = getPopupPlacement({
+      ...sizes,
+      triggerTopPx: 100,
+      triggerBottomPx: 144,
+      viewportHeightPx: 900,
+    });
+    expect(placement).toEqual({ isOpenUpward: false, maxHeightPx: 256 });
+  });
+
+  it('keeps the cap above the field when there is plenty of room', () => {
+    const placement = getPopupPlacement({
+      ...sizes,
+      triggerTopPx: 600,
+      triggerBottomPx: 644,
+      viewportHeightPx: 740,
+    });
+    expect(placement).toEqual({ isOpenUpward: true, maxHeightPx: 256 });
+  });
+
+  it('fits the room below, less the gap, when below is tight', () => {
+    const placement = getPopupPlacement({
+      ...sizes,
+      triggerTopPx: 188,
+      triggerBottomPx: 232,
+      viewportHeightPx: 420,
+    });
+    expect(placement).toEqual({ isOpenUpward: false, maxHeightPx: 184 });
+  });
+
+  it('fits the room above, less the gap, when above is tight', () => {
+    const placement = getPopupPlacement({
+      ...sizes,
+      triggerTopPx: 200,
+      triggerBottomPx: 244,
+      viewportHeightPx: 420,
+    });
+    expect(placement).toEqual({ isOpenUpward: true, maxHeightPx: 196 });
+  });
+
+  it('rounds down so a fractional box never crosses the viewport edge', () => {
+    const placement = getPopupPlacement({
+      ...sizes,
+      triggerTopPx: 100.4,
+      triggerBottomPx: 144.6,
+      viewportHeightPx: 300,
+    });
+    expect(placement).toEqual({ isOpenUpward: false, maxHeightPx: 151 });
+  });
+
+  it('never goes below zero when there is no room at all', () => {
+    const placement = getPopupPlacement({
+      ...sizes,
+      triggerTopPx: 0,
+      triggerBottomPx: 44,
+      viewportHeightPx: 46,
+    });
+    expect(placement).toEqual({ isOpenUpward: false, maxHeightPx: 0 });
   });
 });
