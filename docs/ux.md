@@ -26,6 +26,8 @@ Change: colors follow the Storybook palette, near-black and warm neutrals with l
 
 Change: the scenario picker is a custom select-only combobox whose popup is always as wide as the field, with full keyboard support (sections 3, 10 and 11).
 
+Change: the transition table moves out of the Developer view into its own Transitions tab, a read-only Rules tab is added, and the selected tab is semibold with a line inside its bottom edge, so it never rests on color (sections 2, 7, 10 and 12).
+
 ## Contents
 
 1. Principles
@@ -34,7 +36,7 @@ Change: the scenario picker is a custom select-only combobox whose popup is alwa
 4. States
 5. Run area elements
 6. Approval card
-7. Trace and Developer views
+7. Trace, Developer, Transitions and Rules views
 8. Reload and resume
 9. Copy
 10. Keyboard and focus
@@ -75,15 +77,17 @@ Desktop, 1024px and wider: two columns. Main column about two thirds, inspector 
 +---------------------------------------+----------------------+
 ```
 
-Below 1024px: one column with three tabs: Run, Trace, Developer. Minimum supported width is 360px.
+Below 1024px: one column with five tabs: Run, Trace, Developer, Transitions, Rules. The tab row wraps onto a second line when it needs to; nothing scrolls sideways at 360px. Minimum supported width is 360px.
 
 On mobile, while the state is awaiting_approval and the user is on another tab, the Run tab shows a "Needs your decision" badge. The badge is a button that switches to the approval card.
 
-Landmarks: header (banner), main (headings "Case" and "Run" as h2), aside (complementary, "Inspector" with tabs Trace and Developer). Below 1024px the Run, Trace and Developer tabs sit in a nav landmark labelled "Sections". One h1: "Agent Console".
+Landmarks: header (banner), main (headings "Case" and "Run" as h2), aside (complementary, "Inspector" with tabs Trace, Developer, Transitions and Rules). Below 1024px the five tabs sit in a nav landmark labelled "Sections". One h1: "Agent Console".
 
 Theme control: in the header, between the banner and the status pill. A group labelled "Theme" with three toggle buttons (aria-pressed): "System", "Light" and "Dark". Dark is the default: with nothing stored the page is dark, even when the device is set to light, and Dark is the pressed button on a first visit. System follows the device's light or dark setting, and Light and Dark override it. The pressed button shows a check mark, so its state never rests on color; every button has the same side padding and the mark sits inside the left padding, so the label stays centered and a choice never changes the header's width. The choice, System included, is kept in this browser (localStorage) and applied before the first paint, so the page never shows the wrong theme first. If storage is blocked, the page starts dark and a choice lasts until the page reloads. Changing the theme is not announced and does not move focus.
 
-On desktop the Developer tab is selected by default; the Trace tab is one click away. On mobile the tabs are Run, Trace, Developer, in that order. The sketch above shows the Trace tab as an example.
+On desktop the tabs are Trace, Developer, Transitions, Rules, in that order, and the Developer tab is selected by default. On mobile the tabs are Run, Trace, Developer, Transitions, Rules, in that order. The sketch above shows only the first two desktop tabs, with the Trace tab open as an example. Both tab rows come from one tab list (`web/src/console/tabs.ts`), and the desktop and mobile rows never show at the same time, so they share tab ids and every panel is named by the tab that opens it.
+
+Selected tab: semibold text and a 2px line inside the bottom edge (`--line-selected`), in the accent color, plus the accent border. The weight and the line carry the state, so it never rests on color.
 
 ## 3. Scenario picker
 
@@ -188,7 +192,7 @@ Rules:
   - "You changed the refund from $X to $Y and approved it."
   - "You rejected the refund. Reason: <text or none given>."
 
-## 7. Trace and Developer views
+## 7. Trace, Developer, Transitions and Rules views
 
 Trace (flat list, newest at the bottom, ordered by event id; one `<ol>`, no collapsing):
 
@@ -222,7 +226,18 @@ Developer view:
 
 - Current state, last input event, and last transition.
 - A state map drawn from the transition table, as one vertical flow at every width: idle, thinking, streaming, awaiting_approval, then a block labelled "From any running state" listing the shared exit inputs, then done, error and interrupted. Stay inputs sit as chips on each node. Each outgoing move is one line: event name, an arrow, and the target state. The current node has `aria-current="true"` and a visible "Current" marker. The last applied transition is highlighted; an ignored input highlights nothing.
-- The transition table (from, input, to) sits in a disclosure labelled "Transition table (N rows)", closed by default, with the last applied row highlighted.
+
+Transitions view:
+
+- The h2 "Transition table", then the full table (from, input, to), always open, with the last applied row highlighted. An ignored input highlights nothing. The table sits in a focusable scroll area labelled "Transition table scroll area".
+
+Rules view (read-only, `web/src/console/RulesPanel.tsx`):
+
+- The h2 "Rules", then short lists under the h3 headings "Refund policy", "Human approval", "Tools and input" and "Limits". No tables.
+- Refund policy: a refund is allowed only within 60 days of the charge, counted in whole days (day 60 is allowed, day 61 is not); the most that can be refunded is the charge total minus what was already refunded, and a fully refunded charge gets nothing. The window number comes from `REFUND_WINDOW_DAYS` in `shared/src/refund-policy.ts`, the same constant the policy check uses.
+- Human approval: the agent only proposes; `issue_refund` always waits for a human, who can approve, edit the amount or reject. An edited amount must be between $0.01 and the policy maximum; the server refuses anything else.
+- Tools and input: the agent has 3 tools, unknown arguments are rejected, and it can act only on the current case's charge. Text in a charge note or customer message is data, not instructions: a tripwire flags suspicious phrases in the trace, and the real defense is the policy code plus human approval.
+- Limits: a waiting approval expires after 10 minutes and Stop cancels it; all tools are mocked and no real money moves.
 
 ## 8. Reload and resume
 
@@ -260,12 +275,13 @@ Scenario titles and descriptions: section 3.
 
 ## 10. Keyboard and focus
 
-Tab order: skip link, theme control (System, Light, Dark), scenario picker, primary action, live disclosure (then the live passcode field and its button, or Close live model, when the control is shown), run area (tool rows, approval card), inspector tabs, trace or developer content.
+Tab order: skip link, theme control (System, Light, Dark), scenario picker, primary action, live disclosure (then the live passcode field and its button, or Close live model, when the control is shown), run area (tool rows, approval card), inspector tabs, the open tab's content.
 
 - Focus moves as shown in the Focus column of section 4. Elements that receive programmatic focus use `tabindex="-1"` and a visible focus ring.
 - After Approve or Reject, focus goes to the summary row.
 - After Stop, focus goes to Retry. After Retry or Run again, focus goes to Stop.
 - Escape closes the Edit and Reject fields and returns focus to their button.
+- Tabs (desktop and mobile): every tab stays in the Tab order. Enter or Space selects the focused tab. ArrowRight and ArrowLeft move to the next or previous tab and select it, wrapping at the ends; Home and End go to the first or last tab. The "Needs your decision" badge is not a tab: arrow keys skip it, and Tab still reaches it.
 - Scenario field: DOM focus stays on the field while the list is open; the active option is announced through `aria-activedescendant`. Closed, Enter, Space, ArrowDown or ArrowUp open the list with the selected option active, Home and End open it on the first or last option, and typing letters opens it on the first title that starts with them. Open, ArrowUp and ArrowDown move (stopping at the ends), Home and End jump, typing letters jumps to a matching title, Enter or Space chooses and closes, Escape closes and keeps focus on the field, and Tab closes and moves on. Neither Escape nor Tab changes the selection.
 - Focus is always visible. Targets are at least 44px tall on touch layouts.
 
@@ -288,10 +304,10 @@ Vendor only what this spec uses. Map the names below to the design system's real
 
 - Colors: surface, surface-raised, text, text-muted, border, border-control, accent, accent-fill, text-on-accent, success, warning, danger, danger-fill, text-on-danger, focus-ring, disabled-fill, text-disabled, event-type colors for trace rows (event-run, event-model, event-text, event-tool, event-approval, event-outcome, event-failure, event-guard), each with a light and a dark value.
 - Shadows: shadow-card, shadow-raised.
-- Scale: spacing, type sizes, radius.
+- Scale: spacing, type sizes, radius, and the selected-tab line (`--line-selected`, 2px).
 - Components: Button (primary, secondary, danger), Badge or status pill, Card, Text field (number and text), Select, Notice (info, warning, error), Disclosure.
 
-Spacing: the scale is the portfolio's 8pt scale, with the same names and pixel values (`--space-1` 4px, `-2` 8px, `-3` 12px, `-4` 16px, `-6` 24px, `-8` 32px, `-12` 48px, `-16` 64px, `-24` 96px, `-32` 128px). Padding, margin, gap and inset use only these tokens, never px, rem or em literals. `web/src/styles/no-literal-spacing.test.ts` enforces it and lists each allowed exception with its reason. Below 1024px the Run, Trace and Developer tab row has 12px above it and 4px below it, so the tabs never touch the header's border.
+Spacing: the scale is the portfolio's 8pt scale, with the same names and pixel values (`--space-1` 4px, `-2` 8px, `-3` 12px, `-4` 16px, `-6` 24px, `-8` 32px, `-12` 48px, `-16` 64px, `-24` 96px, `-32` 128px). Padding, margin, gap and inset use only these tokens, never px, rem or em literals. `web/src/styles/no-literal-spacing.test.ts` enforces it and lists each allowed exception with its reason. Below 1024px the tab row has 12px above it and 4px below it, so the tabs never touch the header's border.
 
 ## 13. Not in M1
 

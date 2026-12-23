@@ -25,7 +25,8 @@ import { LIVE_BANNER, LIVE_ENDED_ANNOUNCEMENT } from './live-copy.js';
 import { MainColumn } from './MainColumn.js';
 import { MobileTabs } from './MobileTabs.js';
 import { ThemeControl } from './ThemeControl.js';
-import { useFocusOnState, type MobileTab } from './useFocusOnState.js';
+import type { InspectorTab, MobileTab } from './tabs.js';
+import { useFocusOnState } from './useFocusOnState.js';
 import { useNarrowScreen } from './useNarrowScreen.js';
 import { useLiveSession, type LiveSession } from './useLiveSession.js';
 import { useRunSession, type RunSession } from './useRunSession.js';
@@ -41,8 +42,8 @@ type ConsoleScreen = {
   isNarrow: boolean;
   mobileTab: MobileTab;
   setMobileTab: (tab: MobileTab) => void;
-  inspectorTab: 'trace' | 'developer';
-  setInspectorTab: (tab: 'trace' | 'developer') => void;
+  inspectorTab: InspectorTab;
+  setInspectorTab: (tab: InspectorTab) => void;
   primaryRef: RefObject<HTMLButtonElement | null>;
   outcomeRef: RefObject<HTMLParagraphElement | null>;
   errorRef: RefObject<HTMLDivElement | null>;
@@ -65,7 +66,7 @@ function useConsoleScreen(client: RunClient, liveClient: LiveClient): ConsoleScr
   const live = useLiveSession(liveClient);
   const isNarrow = useNarrowScreen();
   const [mobileTab, setMobileTab] = useState<MobileTab>('run');
-  const [inspectorTab, setInspectorTab] = useState<'trace' | 'developer'>('developer');
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('developer');
   const primaryRef = useRef<HTMLButtonElement>(null);
   const outcomeRef = useRef<HTMLParagraphElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
@@ -245,8 +246,8 @@ function liveRegionText(session: RunSession, live: LiveSession): string {
 function inspectorSelection(
   isNarrow: boolean,
   mobileTab: MobileTab,
-  inspectorTab: 'trace' | 'developer',
-): 'trace' | 'developer' {
+  inspectorTab: InspectorTab,
+): InspectorTab {
   if (!isNarrow || mobileTab === 'run') {
     return inspectorTab;
   }

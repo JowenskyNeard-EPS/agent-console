@@ -123,3 +123,17 @@
 .tool-row {
   min-width: 0;
 }
+
+/* Rules tab: plain headings and short lists. */
+.rules-panel h3 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.rules-panel ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-6);
+}
