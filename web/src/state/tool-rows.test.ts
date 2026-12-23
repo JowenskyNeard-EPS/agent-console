@@ -31,6 +31,10 @@ describe('refund tool row', () => {
     expectNotIssued(refundRow(events));
   });
 
+  it('never says issued between a rejection and the end of the run', () => {
+    expectNotIssued(refundRow([...waitingEvents(), rejectedDecision(4)]));
+  });
+
   it('never says issued after the approval expires', () => {
     const events = [
       ...waitingEvents(),

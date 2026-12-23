@@ -63,21 +63,43 @@ function buildToolRow(
   };
 }
 
-// After an approval, the refund call keeps its usual label while the mock refund runs.
+// After an approval, the refund call keeps its usual label while the mock refund runs. A rejection
+// arrives one event before the run ends, so it reads as a proposal in that moment too.
 function isUnfinishedProposal(
   events: StoredEvent[],
   callId: string,
   toolResult: (StoredEvent & { type: 'tool_result' }) | null,
   state: RunUiState,
 ): boolean {
-  if (toolResult !== null || !hasApprovalRequest(events, callId)) {
+  const approvalRequest = findApprovalRequest(events, callId);
+  if (toolResult !== null || approvalRequest === null) {
     return false;
   }
-  return state === 'awaiting_approval' || isTerminalRunState(state);
+  if (isTerminalRunState(state)) {
+    return true;
+  }
+  return !hasApprovedDecision(events, approvalRequest.approvalId);
 }
 
-function hasApprovalRequest(events: StoredEvent[], callId: string): boolean {
-  return events.some((event) => event.type === 'approval_requested' && event.callId === callId);
+function findApprovalRequest(
+  events: StoredEvent[],
+  callId: string,
+): (StoredEvent & { type: 'approval_requested' }) | null {
+  for (const event of events) {
+    if (event.type === 'approval_requested' && event.callId === callId) {
+      return event;
+    }
+  }
+  return null;
+}
+
+function hasApprovedDecision(events: StoredEvent[], approvalId: string): boolean {
+  return events.some(
+    (event) =>
+      event.type === 'approval_decided' &&
+      event.approvalId === approvalId &&
+      event.decision === 'approved',
+  );
 }
 
 function buildProposalRow(
