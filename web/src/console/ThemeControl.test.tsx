@@ -99,7 +99,7 @@ describe('ThemeControl', () => {
     expect(container.querySelector('[aria-live]')).toBeNull();
   });
 
-  it('hides the mark on unpressed options with visibility, which keeps its room', () => {
+  it('hides the mark on unpressed options with visibility, not display', () => {
     const panelsCss = readFileSync(join(cwd(), 'src', 'styles', 'panels.css'), 'utf8');
     const ruleStart = panelsCss.indexOf(".theme-option[aria-pressed='false'] .theme-check {");
     expect(ruleStart).toBeGreaterThanOrEqual(0);
