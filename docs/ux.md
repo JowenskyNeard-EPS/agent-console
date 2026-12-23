@@ -22,6 +22,8 @@ Change: the Case card drops the scenario hint, charge text is plain language, th
 
 Change: the page is dark by default, even on a light device; System follows the device and is stored like Light and Dark (section 2).
 
+Change: colors follow the Storybook palette, near-black and warm neutrals with lime only for the primary action, focus and selected states; status colors keep their own hues and icons (section 12).
+
 ## Contents
 
 1. Principles
