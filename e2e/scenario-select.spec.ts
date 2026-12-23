@@ -118,7 +118,7 @@ test('on a short screen the open popup stays inside the viewport and scrolls ins
   // types.
   await page.evaluate(`(() => {
     const field = document.querySelector('[role="combobox"]');
-    field?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    field?.scrollIntoView({ block: 'center', behavior: 'auto' });
   })()`);
   await openAndWaitForPopup(page);
   await expectPopupInsideViewport(page, viewport.height);
@@ -127,6 +127,7 @@ test('on a short screen the open popup stays inside the viewport and scrolls ins
     if (popup === null) {
       return null;
     }
+    popup.scrollTop = 0;
     const scrollTopBefore = popup.scrollTop;
     popup.scrollTop = popup.scrollHeight;
     return {

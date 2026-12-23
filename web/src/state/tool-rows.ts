@@ -69,8 +69,8 @@ function toolRowLabel(
   toolName: ToolName,
   toolResult: (StoredEvent & { type: 'tool_result' }) | null,
 ): string {
-  const refundFailed = toolName === 'issue_refund' && toolResult !== null && !toolResult.ok;
-  if (refundFailed) {
+  const isRefundFailed = toolName === 'issue_refund' && toolResult !== null && !toolResult.ok;
+  if (isRefundFailed) {
     return REFUND_FAILED_LABEL;
   }
   return toolLabel(toolName);
