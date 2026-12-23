@@ -253,15 +253,17 @@ describe('Approval card', () => {
     expect(harness.decisions).toEqual([{ approvalId: 'approval_1', decision: 'approved' }]);
   });
 
+  // Over the limit, Approve is disabled, so a refusal of the proposed amount is reached with a
+  // proposal inside the maximum. The server still decides.
   it('keeps the card open with an inline error when the server refuses the amount', async () => {
     const harness = createHarness();
     render(<Console client={harness.client} />);
-    await reachApproval(harness, overLimitRequest());
+    await reachApproval(harness, approvalRequest());
 
     fireEvent.click(screen.getByRole('button', { name: 'Approve $48.00' }));
     await settleDecision(harness, { ok: false, reason: 'amount_not_allowed' });
 
-    const error = screen.getByText('Not allowed: the amount must be between $0.01 and $30.00.');
+    const error = screen.getByText('Not allowed: the amount must be between $0.01 and $48.00.');
     expect(error).toHaveFocus();
     expect(screen.getByRole('heading', { name: 'Approve refund?' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Approve $48.00' })).toBeEnabled();
@@ -278,7 +280,7 @@ describe('Approval card', () => {
     expect(editButton).toHaveAttribute('aria-expanded', 'true');
     const field = screen.getByLabelText('Refund amount in dollars');
     expect(field).toHaveFocus();
-    expect(field).toHaveValue('48.00');
+    expect(field).toHaveValue('30.00');
     expect(field).toHaveAttribute('type', 'text');
     expect(field).toHaveAttribute('inputMode', 'decimal');
     expect(screen.getByText('Maximum allowed: $30.00')).toBeInTheDocument();
@@ -358,7 +360,7 @@ describe('Approval card', () => {
     const field = screen.getByLabelText('Refund amount in dollars');
     expect(fireEvent.paste(field)).toBe(false);
     expect(fireEvent.drop(field)).toBe(false);
-    expect(field).toHaveValue('48.00');
+    expect(field).toHaveValue('30.00');
   });
 
   it('sends a leading or trailing point as a whole amount', async () => {

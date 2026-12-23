@@ -5,6 +5,7 @@ import {
   formatCentsForInput,
   INVALID_AMOUNT_TEXT,
   isAmountDraft,
+  isOverPolicyLimit,
   parseDollarsToCents,
 } from '../state/approval-copy.js';
 import type {
@@ -23,7 +24,7 @@ export function useApprovalForm(
   onDecide: DecideApproval,
 ): ApprovalForm {
   const [step, setStep] = useState<CardStep>('choosing');
-  const [amountText, setAmountText] = useState(formatCentsForInput(approval.proposedAmountCents));
+  const [amountText, setAmountText] = useState(formatCentsForInput(startingAmountCents(approval)));
   const [reasonText, setReasonText] = useState('');
   const [focusRequest, setFocusRequest] = useState<FocusRequest>(null);
   const requestFocus: RequestFocus = (target) => setFocusRequest({ target });
@@ -65,6 +66,14 @@ export function useApprovalForm(
     confirmReject: () => decision.submitRejection(reasonText),
     focusRequest,
   };
+}
+
+// Over the limit, the field starts at the maximum, so Edit amount then Confirm approves it.
+function startingAmountCents(approval: ApprovalRequestEvent): number {
+  if (isOverPolicyLimit(approval)) {
+    return approval.maxAllowedAmountCents;
+  }
+  return approval.proposedAmountCents;
 }
 
 type DecisionSubmit = {

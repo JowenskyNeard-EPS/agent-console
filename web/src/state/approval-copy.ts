@@ -20,6 +20,19 @@ export function approveLabel(amountCents: number): string {
   return `Approve ${formatCents(amountCents)}`;
 }
 
+// The agent can ask for more than policy allows. The server would refuse that amount, so the card
+// says so up front and steers to Edit amount.
+export function isOverPolicyLimit(approval: {
+  proposedAmountCents: number;
+  maxAllowedAmountCents: number;
+}): boolean {
+  return approval.proposedAmountCents > approval.maxAllowedAmountCents;
+}
+
+export function overLimitText(maxAllowedAmountCents: number): string {
+  return `The agent asked for more than the policy allows. The most you can approve is ${formatCents(maxAllowedAmountCents)}.`;
+}
+
 export function maximumAllowedText(maxAllowedAmountCents: number): string {
   return `Maximum allowed: ${formatCents(maxAllowedAmountCents)}`;
 }

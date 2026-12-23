@@ -28,6 +28,8 @@ Change: the scenario picker is a custom select-only combobox whose popup is alwa
 
 Change: the transition table moves out of the Developer view into its own Transitions tab, a read-only Rules tab is added, and the selected tab is semibold with a line inside its bottom edge, so it never rests on color (sections 2, 7, 10 and 12).
 
+Change: the refund tool row reads "Refund proposed" while it waits for a decision and never says "Issued" after a rejection, an expiry or a Stop (section 5); when the agent proposes more than the policy maximum, the approval card says so, disables Approve and makes Edit amount, prefilled with the maximum, the primary action (section 6).
+
 ## Contents
 
 1. Principles
@@ -150,6 +152,7 @@ Rules:
 
 - Agent message: label "Agent", text streams in place. No auto-scroll unless the reader is already at the bottom; otherwise show a "Jump to latest" button.
 - Tool row: a button with aria-expanded. Collapsed: plain-language name ("Looked up charge", "Checked refund policy", "Issued refund (mock)"), status (running, ok, failed) and duration. Expanded: arguments and result as formatted JSON.
+- Refund tool row: nothing is issued until a human approves. While the state is awaiting_approval the row reads "Refund proposed" with the status "waiting for your decision". After an approval it reads "Issued refund (mock)" with the usual statuses. If the run ends with no refund result (rejected, expired or stopped, including a Stop after the approval but before the refund ran), it reads "Refund proposed" with the status "Not completed", never "Issued".
 - Failed tool: row shows "Tool failed: <message>". The agent continues.
 - Guard notice (inline, warning icon plus text): "Instruction ignored: text in a tool result tried to change the task." Also appears in the trace.
 - Outcome summary, one of:
@@ -174,6 +177,8 @@ Buttons, left to right:
 2. "Edit amount": reveals an amount field, the helper "Maximum allowed: $Y", "Approve edited amount" and "Cancel". The field is a text field with a decimal keypad, not a native number input, so scrolling or arrow keys never change the amount. It takes only dollars and cents (digits, one point, at most two decimals, at most $9,999,999.99); other keystrokes are ignored. A leading or trailing point counts: ".5" is $0.50 and "30." is $30.00; an empty field or a lone "." shows the dollars-and-cents error. Pasting or dropping text into the field is blocked; the amount is typed.
 3. "Reject": reveals an optional reason field (200 characters), "Confirm reject" and "Cancel".
 
+Over the limit: when the agent proposes more than the policy maximum, a warning notice (icon and text, not color alone) sits above the buttons: "The agent asked for more than the policy allows. The most you can approve is $Y." "Approve $X" is disabled and points to the notice with aria-describedby, so a screen reader hears why. "Edit amount" becomes the primary button and its field is prefilled with the maximum, so Edit amount then "Approve edited amount" approves the allowed amount. Reject is unchanged. Within the maximum, the card looks and behaves as above. The server rule does not change: it still refuses any amount above the maximum.
+
 Rules:
 
 - The server decides. If it refuses an amount, the card stays open with an inline error: "Not allowed: <reason>." The client may pre-check but never decides. The client checks only that the edited text is dollars and cents; the policy maximum is checked by the server.
@@ -184,7 +189,7 @@ Rules:
   - Run not found (404): "This run was not found."
   - Live run decided from another browser (403): "Not allowed: only the browser that opened the live model can decide this approval."
   - Network or other failure: "The decision could not be sent. Try again."
-- Field labels: "Refund amount in dollars" (prefilled with the proposed amount) and "Reason (optional)" with the helper "Up to 200 characters." An empty reason is sent as none.
+- Field labels: "Refund amount in dollars" (prefilled with the proposed amount, or with the maximum when the proposal is over it) and "Reason (optional)" with the helper "Up to 200 characters." An empty reason is sent as none.
 - Edit amount and Reject are toggle buttons with aria-expanded. Opening one moves focus to its field; pressing it again closes it. Cancel and Escape close it and return focus to its button.
 - Buttons disable while a decision is submitting, and stay disabled after the server accepts it until `approval_decided` arrives. A second press does nothing.
 - After a decision the card collapses to a summary row (focus moves to it, even though the state returns to thinking). The row stays for the rest of the run:
