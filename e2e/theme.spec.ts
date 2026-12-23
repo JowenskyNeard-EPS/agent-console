@@ -126,6 +126,27 @@ test.describe('dark system theme', () => {
     await expectDarkByDefault(page);
   });
 
+  test('a stored System choice follows the dark device and passes axe at desktop', async ({
+    page,
+  }) => {
+    await storeChoiceBeforeLoad(page, 'system');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await scanIdleAndApproval(page);
+    await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+    await expectColorScheme(page, 'dark');
+    await expect(page.getByRole('button', { name: 'System' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  test('a stored System choice on the dark device passes axe at 360px', async ({ page }) => {
+    await storeChoiceBeforeLoad(page, 'system');
+    await page.setViewportSize({ width: 360, height: 740 });
+    await scanIdleAndApproval(page);
+    await expectColorScheme(page, 'dark');
+  });
+
   test('a stored Light choice overrides the dark system theme from the first paint', async ({
     page,
   }) => {
