@@ -41,31 +41,95 @@ async function scanIdleAndApproval(page: Page): Promise<void> {
   await expect(page.getByText('Stopped', { exact: true })).toBeVisible();
 }
 
-test.describe('dark system theme', () => {
-  test.use({ colorScheme: 'dark' });
+async function expectDarkByDefault(page: Page): Promise<void> {
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expectColorScheme(page, 'dark');
+  await expect(page.getByRole('button', { name: 'Dark' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'System' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+}
 
-  test('follows the system and passes axe at desktop', async ({ page }) => {
+async function readStoredChoice(page: Page): Promise<unknown> {
+  return page.evaluate(`window.localStorage.getItem('${THEME_STORAGE_KEY}')`);
+}
+
+async function storeChoiceBeforeLoad(page: Page, choice: string): Promise<void> {
+  await page.addInitScript({
+    content: `window.localStorage.setItem('${THEME_STORAGE_KEY}', '${choice}');`,
+  });
+}
+
+// Nothing stored means dark, even when the device prefers light.
+test.describe('light system theme', () => {
+  test.use({ colorScheme: 'light' });
+
+  test('with nothing stored the page is dark, Dark is pressed, and axe passes at desktop', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await scanIdleAndApproval(page);
-    await expectColorScheme(page, 'dark');
+    await expectDarkByDefault(page);
+    expect(await readStoredChoice(page)).toBeNull();
+  });
+
+  test('with nothing stored the page is dark at 360px and axe passes', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await scanIdleAndApproval(page);
+    await expectDarkByDefault(page);
+  });
+
+  test('choosing System follows the light device, is stored, and lasts across a reload', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expectDarkByDefault(page);
+    await page.getByRole('button', { name: 'System' }).click();
+    await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+    await expectColorScheme(page, 'light');
+    expect(await readStoredChoice(page)).toBe('system');
+    await page.reload();
+    await expect(page.locator('html')).not.toHaveAttribute('data-theme');
+    await expectColorScheme(page, 'light');
     await expect(page.getByRole('button', { name: 'System' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
   });
 
-  test('passes axe at 360px', async ({ page }) => {
+  test('a stored Light choice still wins, and axe passes at desktop', async ({ page }) => {
+    await storeChoiceBeforeLoad(page, 'light');
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await scanIdleAndApproval(page);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await expectColorScheme(page, 'light');
+    await expect(page.getByRole('button', { name: 'Light' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  test('a stored Light choice passes axe at 360px', async ({ page }) => {
+    await storeChoiceBeforeLoad(page, 'light');
     await page.setViewportSize({ width: 360, height: 740 });
     await scanIdleAndApproval(page);
-    await expectColorScheme(page, 'dark');
+    await expectColorScheme(page, 'light');
+  });
+});
+
+test.describe('dark system theme', () => {
+  test.use({ colorScheme: 'dark' });
+
+  test('with nothing stored the page is dark and Dark is pressed', async ({ page }) => {
+    await page.goto('/');
+    await expectDarkByDefault(page);
   });
 
   test('a stored Light choice overrides the dark system theme from the first paint', async ({
     page,
   }) => {
-    await page.addInitScript({
-      content: `window.localStorage.setItem('${THEME_STORAGE_KEY}', 'light');`,
-    });
+    await storeChoiceBeforeLoad(page, 'light');
     await page.goto('/');
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
     await expectColorScheme(page, 'light');
@@ -87,5 +151,6 @@ test.describe('dark system theme', () => {
     await page.getByRole('button', { name: 'System' }).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-theme');
     await expectColorScheme(page, 'dark');
+    await expectNoViolations(page);
   });
 });

@@ -26,51 +26,64 @@ function blockStorage(): void {
 }
 
 describe('ThemeControl', () => {
-  it('follows the system by default: System pressed and no data-theme attribute', () => {
+  it('is dark by default: Dark pressed, data-theme="dark" and nothing stored', () => {
     render(<ThemeControl />);
     expect(screen.getByRole('group', { name: 'Theme' })).toBeInTheDocument();
-    expect(pressed('System')).toBe('true');
+    expect(pressed('Dark')).toBe('true');
+    expect(pressed('System')).toBe('false');
     expect(pressed('Light')).toBe('false');
-    expect(pressed('Dark')).toBe('false');
-    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
   });
 
   it('applies and remembers a choice', () => {
     const { unmount } = render(<ThemeControl />);
-    fireEvent.click(screen.getByRole('button', { name: 'Dark' }));
-    expect(pressed('Dark')).toBe('true');
-    expect(pressed('System')).toBe('false');
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
-    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    fireEvent.click(screen.getByRole('button', { name: 'Light' }));
+    expect(pressed('Light')).toBe('true');
+    expect(pressed('Dark')).toBe('false');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
 
     unmount();
     document.documentElement.removeAttribute('data-theme');
     render(<ThemeControl />);
+    expect(pressed('Light')).toBe('true');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+  });
+
+  it('follows the system and stores System when System is pressed', () => {
+    const { unmount } = render(<ThemeControl />);
+    fireEvent.click(screen.getByRole('button', { name: 'System' }));
+    expect(pressed('System')).toBe('true');
+    expect(pressed('Dark')).toBe('false');
+    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('system');
+
+    unmount();
+    render(<ThemeControl />);
+    expect(pressed('System')).toBe('true');
+    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+  });
+
+  it('starts on a stored System choice with no data-theme attribute', () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'system');
+    render(<ThemeControl />);
+    expect(pressed('System')).toBe('true');
+    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+  });
+
+  it('treats an unknown stored value as nothing stored, which is dark', () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'sepia');
+    render(<ThemeControl />);
     expect(pressed('Dark')).toBe('true');
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 
-  it('goes back to the system theme and forgets the choice when System is pressed', () => {
-    window.localStorage.setItem(THEME_STORAGE_KEY, 'light');
-    render(<ThemeControl />);
-    expect(pressed('Light')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'System' }));
-    expect(pressed('System')).toBe('true');
-    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
-    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
-  });
-
-  it('ignores an unknown stored value', () => {
-    window.localStorage.setItem(THEME_STORAGE_KEY, 'sepia');
-    render(<ThemeControl />);
-    expect(pressed('System')).toBe('true');
-    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
-  });
-
-  it('survives blocked storage: starts on System and still switches the theme', () => {
+  it('survives blocked storage: starts on Dark and still switches the theme', () => {
     blockStorage();
     render(<ThemeControl />);
-    expect(pressed('System')).toBe('true');
+    expect(pressed('Dark')).toBe('true');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     fireEvent.click(screen.getByRole('button', { name: 'Light' }));
     expect(pressed('Light')).toBe('true');
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');

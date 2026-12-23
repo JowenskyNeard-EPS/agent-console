@@ -3,22 +3,22 @@ export type ThemeChoice = 'system' | 'light' | 'dark';
 // The inline script in web/index.html reads the same key before the first paint.
 export const THEME_STORAGE_KEY = 'agent-console-theme';
 
+// With nothing stored the page is dark, whatever the device prefers.
+export const DEFAULT_THEME_CHOICE: ThemeChoice = 'dark';
+
 // Storage can be blocked (private modes, strict settings), so every read and write is guarded.
 export function readStoredThemeChoice(): ThemeChoice {
   try {
     const storedValue = window.localStorage.getItem(THEME_STORAGE_KEY);
-    return isThemeChoice(storedValue) ? storedValue : 'system';
+    return isThemeChoice(storedValue) ? storedValue : DEFAULT_THEME_CHOICE;
   } catch {
-    return 'system';
+    return DEFAULT_THEME_CHOICE;
   }
 }
 
+// System is stored too, because nothing stored means dark.
 export function storeThemeChoice(choice: ThemeChoice): void {
   try {
-    if (choice === 'system') {
-      window.localStorage.removeItem(THEME_STORAGE_KEY);
-      return;
-    }
     window.localStorage.setItem(THEME_STORAGE_KEY, choice);
   } catch {
     // Blocked storage: the choice lasts until the page reloads.
