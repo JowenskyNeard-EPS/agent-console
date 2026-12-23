@@ -132,8 +132,8 @@
   color: var(--text);
 }
 
-.select-wrap select {
-  appearance: none;
+.select-trigger {
+  display: block;
   min-height: var(--control-height);
   width: 100%;
   max-width: 100%;
@@ -141,7 +141,9 @@
   background: var(--surface-raised);
   border: 1px solid var(--border-control);
   border-radius: var(--radius-sm);
-  padding: 0 calc(var(--space-3) + var(--space-4)) 0 var(--space-2);
+  padding: var(--space-1) calc(var(--space-3) + var(--space-4)) var(--space-1) var(--space-2);
+  text-align: left;
+  cursor: pointer;
   transition:
     background-color 120ms var(--ease-out),
     border-color 120ms var(--ease-out),
@@ -149,11 +151,11 @@
     outline-color 120ms var(--ease-out);
 }
 
-.select-wrap select:hover:not(:disabled) {
+.select-trigger:hover:not(:disabled) {
   border-color: var(--accent);
 }
 
-.select-wrap select:active:not(:disabled) {
+.select-trigger:active:not(:disabled) {
   border-color: var(--text);
 }
 
@@ -170,13 +172,91 @@
   pointer-events: none;
 }
 
-.select-wrap:has(select:disabled) {
+.select-wrap:has(.select-trigger:disabled) {
   color: var(--text-disabled);
 }
 
-.select-wrap select:disabled {
+.select-trigger:disabled {
   color: var(--text-disabled);
   background: var(--disabled-fill);
+  cursor: not-allowed;
+}
+
+/* left and right at 0 make the popup exactly as wide as the trigger. Closed, it stays laid out
+   but hidden, so it can fade and the script can read its height before it opens. */
+.select-popup {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + var(--space-1));
+  z-index: 10;
+  max-height: 16rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    visibility 0s linear var(--duration-fast);
+}
+
+/* While it fades out, the list no longer takes clicks or blocks what is under it. */
+.select-popup:not([data-open='true']) {
+  pointer-events: none;
+}
+
+.select-popup--up {
+  top: auto;
+  bottom: calc(100% + var(--space-1));
+}
+
+.select-popup[data-open='true'] {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    visibility 0s linear 0s;
+}
+
+.select-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  color: var(--text);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* The outline keeps the active option visible in dark, where --surface is close to the list's own
+   surface, and in forced-colors mode, where backgrounds are dropped. */
+.select-option[data-active='true'] {
+  background: var(--surface);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.select-option[aria-selected='true'] {
+  font-weight: 600;
+}
+
+.select-check {
+  flex: 0 0 auto;
+  width: var(--space-4);
+  height: var(--space-4);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.select-option[aria-selected='false'] .select-check {
+  visibility: hidden;
 }
 
 .notice {

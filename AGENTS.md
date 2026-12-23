@@ -58,7 +58,7 @@ Merged:
 - Themes: light and dark tokens in `web/src/styles/tokens.css` and a System, Light, Dark control in the header (`web/src/console/ThemeControl.tsx`). The page is dark with nothing stored; System is stored like Light and Dark. The choice is kept in localStorage and applied by an inline script in `web/index.html` before the first paint. Colors follow the Storybook palette, lime only for the primary action, focus and selected states. `tokens-contrast.test.ts` checks AA in every theme path.
 - State map: the Developer view draws one vertical state map from the transition table (`web/src/console/StateMap.tsx`) and keeps the transition table in a closed disclosure.
 
-UX polish (case card, select chevron, eased motion, approval card in view) is merged. Next: final deploy.
+UX polish (case card, select chevron, eased motion, approval card in view) and the same-width scenario dropdown (`web/src/components/Select.tsx`) are merged. Next: final deploy.
 
 Held: Evals (on hold at the maintainer's word, not cut).
 
