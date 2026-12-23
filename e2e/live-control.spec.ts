@@ -12,11 +12,19 @@ test('the live control fits 360px, stays closed on a scripted server, and works 
 }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/');
+  const liveSummary = page.getByRole('button', { name: 'Live model (needs passcode)' });
+  await expect(liveSummary).toBeVisible();
+  await expect(liveSummary).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByText('Live model: closed.', { exact: true })).toHaveCount(0);
+  await expectNoViolations(page);
+
+  await liveSummary.click();
+  await expect(liveSummary).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText('Live model: closed.', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Live model' })).toBeVisible();
   await expectNoViolations(page);
 
-  await page.getByRole('button', { name: 'Run', exact: true }).focus();
+  await liveSummary.focus();
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Live passcode')).toBeFocused();
   await page.keyboard.type('not the passcode');

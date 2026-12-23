@@ -11,6 +11,7 @@ export const APPROVAL_CANCELLED_TEXT = 'Approval cancelled.';
 export type AgentMessageView = {
   callId: string;
   text: string;
+  arrivedAt: string;
 };
 
 export function buildAgentMessages(events: StoredEvent[]): AgentMessageView[] {
@@ -19,7 +20,7 @@ export function buildAgentMessages(events: StoredEvent[]): AgentMessageView[] {
     if (event.type !== 'token_chunk') {
       continue;
     }
-    appendChunk(messages, event.callId, event.text);
+    appendChunk(messages, event.callId, event.text, event.at);
   }
   return messages;
 }
@@ -133,10 +134,15 @@ export function pendingApproval(
   return pending;
 }
 
-function appendChunk(messages: AgentMessageView[], callId: string, text: string): void {
+function appendChunk(
+  messages: AgentMessageView[],
+  callId: string,
+  text: string,
+  arrivedAt: string,
+): void {
   const existing = findMessage(messages, callId);
   if (existing === undefined) {
-    messages.push({ callId, text });
+    messages.push({ callId, text, arrivedAt });
     return;
   }
   existing.text += text;

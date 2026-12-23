@@ -65,8 +65,8 @@ describe('derived run view', () => {
       storedEvent(3, { type: 'token_chunk', callId: 'call_b', text: 'Next' }),
     ]);
     expect(messages).toEqual([
-      { callId: 'call_a', text: 'Hello there' },
-      { callId: 'call_b', text: 'Next' },
+      { callId: 'call_a', text: 'Hello there', arrivedAt: '2026-12-14T12:00:01.000Z' },
+      { callId: 'call_b', text: 'Next', arrivedAt: '2026-12-14T12:00:03.000Z' },
     ]);
   });
 

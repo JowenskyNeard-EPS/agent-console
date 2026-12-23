@@ -33,6 +33,7 @@ test('duplicate_charge waits for a decision and Stop voids it', async ({ page })
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByText('Needs your decision', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Approve refund?' })).toBeVisible();
+  await expect(page.getByText('$48.00, 12 days ago, ID ch_1042', { exact: true })).toBeVisible();
   await expect(
     page.getByText('Within 60 days. Refund allowed up to $48.00.', { exact: true }),
   ).toBeVisible();
@@ -163,6 +164,18 @@ test('duplicate_charge rejects the refund with a reason', async ({ page }) => {
 });
 
 async function expectNoViolations(page: Page): Promise<void> {
+  await expect
+    .poll(async () => {
+      // A string expression, because the e2e tsconfig has no DOM types.
+      return page.evaluate(`(() => {
+        const card = document.querySelector('.approval-card');
+        if (card === null) {
+          return '1';
+        }
+        return getComputedStyle(card).opacity;
+      })()`);
+    })
+    .toBe('1');
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
 }

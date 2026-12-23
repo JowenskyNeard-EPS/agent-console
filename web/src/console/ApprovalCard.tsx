@@ -16,8 +16,9 @@ import {
   RejectPanel,
 } from './ApprovalPanels.js';
 import { APPROVAL_HEADING } from './labels.js';
-import { useFocusRequest, useFormRefs } from './useApprovalFocus.js';
 import { useApprovalForm } from './useApprovalForm.js';
+import { useFocusRequest, useFormRefs } from './useApprovalFocus.js';
+import { useFrozenEnter } from './useFrozenEnter.js';
 
 export type { ApprovalRequestEvent, DecideApproval } from './approval-form-types.js';
 
@@ -26,6 +27,7 @@ type ApprovalCardProps = {
   customerMessage: string;
   chargeLabel: string;
   headingRef: RefObject<HTMLHeadingElement | null>;
+  hasPainted: boolean;
   onDecide: DecideApproval;
 };
 
@@ -34,13 +36,18 @@ export function ApprovalCard({
   customerMessage,
   chargeLabel,
   headingRef,
+  hasPainted,
   onDecide,
 }: ApprovalCardProps): ReactElement {
   const refs = useFormRefs();
   const form = useApprovalForm(approval, onDecide);
+  const shouldEnter = useFrozenEnter(hasPainted, approval.at);
   useFocusRequest(form.focusRequest, refs);
   return (
-    <section className="approval-card stack" aria-labelledby="approval-heading">
+    <section
+      className={shouldEnter ? 'approval-card stack approval-enter' : 'approval-card stack'}
+      aria-labelledby="approval-heading"
+    >
       <h3 id="approval-heading" tabIndex={-1} ref={headingRef}>
         {APPROVAL_HEADING}
       </h3>

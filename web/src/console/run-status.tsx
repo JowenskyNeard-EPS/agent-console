@@ -24,6 +24,7 @@ type RunStatusProps = {
   errorRef: RefObject<HTMLDivElement | null>;
   approvalRef: RefObject<HTMLHeadingElement | null>;
   decisionRef: RefObject<HTMLParagraphElement | null>;
+  hasPainted: boolean;
   onDecide: DecideApproval;
 };
 
@@ -37,6 +38,7 @@ export function RunStatus(status: RunStatusProps): ReactElement {
         customerMessage={status.customerMessage}
         chargeLabel={status.chargeLabel}
         approvalRef={status.approvalRef}
+        hasPainted={status.hasPainted}
         onDecide={status.onDecide}
       />
       <DecisionSummary text={status.decisionText} summaryRef={status.decisionRef} />
@@ -123,6 +125,7 @@ function ApprovalBlock({
   customerMessage,
   chargeLabel,
   approvalRef,
+  hasPainted,
   onDecide,
 }: {
   state: RunUiState;
@@ -130,6 +133,7 @@ function ApprovalBlock({
   customerMessage: string;
   chargeLabel: string;
   approvalRef: RefObject<HTMLHeadingElement | null>;
+  hasPainted: boolean;
   onDecide: DecideApproval;
 }): ReactElement | null {
   if (state !== 'awaiting_approval' || approval === null) {
@@ -142,6 +146,7 @@ function ApprovalBlock({
       customerMessage={customerMessage}
       chargeLabel={chargeLabel}
       headingRef={approvalRef}
+      hasPainted={hasPainted}
       onDecide={onDecide}
     />
   );

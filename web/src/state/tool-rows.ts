@@ -10,6 +10,7 @@ export type ToolRowView = {
   failureText: string | null;
   argumentsJson: string;
   resultJson: string | null;
+  arrivedAt: string;
 };
 
 const TOOL_LABELS: Record<ToolName, string> = {
@@ -47,6 +48,7 @@ function buildToolRow(
     failureText: toolFailureText(toolResult),
     argumentsJson: JSON.stringify(toolCall.arguments, null, 2),
     resultJson: toolResultJson(toolResult),
+    arrivedAt: toolCall.at,
   };
 }
 

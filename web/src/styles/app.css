@@ -21,6 +21,7 @@ select {
 :focus {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+  transition: outline-color 120ms var(--ease-out);
 }
 
 .console-page {
@@ -113,6 +114,10 @@ select {
   background: var(--surface-raised);
 }
 
+.run-area:has(.approval-card) {
+  max-height: none;
+}
+
 .working-row,
 .agent-line,
 .tool-summary,
@@ -137,6 +142,10 @@ select {
 .charge-note {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.charge-id {
+  font-family: var(--font-mono);
 }
 
 blockquote {

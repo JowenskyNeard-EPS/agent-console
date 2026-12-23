@@ -3,23 +3,35 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 type DisclosureProps = {
   summary: ReactNode;
   children: ReactNode;
+  isOpen?: boolean;
+  onOpenChange?: (isOpen: boolean) => void;
 };
 
-export function Disclosure({ summary, children }: DisclosureProps): ReactElement {
-  const [isOpen, setIsOpen] = useState(false);
+export function Disclosure({
+  summary,
+  children,
+  isOpen,
+  onOpenChange,
+}: DisclosureProps): ReactElement {
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const isExpanded = isOpen ?? uncontrolledOpen;
   return (
     <div className="disclosure">
       <button
         type="button"
         className="disclosure-button"
-        aria-expanded={isOpen}
+        aria-expanded={isExpanded}
         onClick={() => {
-          setIsOpen(!isOpen);
+          const nextOpen = !isExpanded;
+          if (isOpen === undefined) {
+            setUncontrolledOpen(nextOpen);
+          }
+          onOpenChange?.(nextOpen);
         }}
       >
         {summary}
       </button>
-      {isOpen ? <div className="disclosure-panel">{children}</div> : null}
+      {isExpanded ? <div className="disclosure-panel">{children}</div> : null}
     </div>
   );
 }

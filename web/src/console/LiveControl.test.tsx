@@ -38,7 +38,15 @@ function LiveHarness({ client }: { client: LiveClient }): ReactElement {
   return <LiveControl live={live} />;
 }
 
+async function openLiveDisclosure(): Promise<void> {
+  const summary = await screen.findByRole('button', { name: 'Live model (needs passcode)' });
+  if (summary.getAttribute('aria-expanded') === 'false') {
+    fireEvent.click(summary);
+  }
+}
+
 async function enterPasscode(passcode: string): Promise<void> {
+  await openLiveDisclosure();
   fireEvent.change(screen.getByLabelText('Live passcode'), { target: { value: passcode } });
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open live model' }));
@@ -50,7 +58,12 @@ describe('Live model control', () => {
   it('starts closed with a passcode field and no way to submit an empty passcode', async () => {
     render(<LiveHarness client={createLiveClient({})} />);
 
-    expect(await screen.findByText('Live model: closed.')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Live model (needs passcode)' }),
+    ).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Live model: closed.')).not.toBeInTheDocument();
+    await openLiveDisclosure();
+    expect(screen.getByText('Live model: closed.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Live model' })).toBeInTheDocument();
     expect(screen.getByLabelText('Live passcode')).toHaveAttribute('type', 'password');
     expect(screen.getByRole('button', { name: 'Open live model' })).toBeDisabled();
@@ -99,6 +112,10 @@ describe('Live model control', () => {
     await waitFor(() => {
       expect(screen.getByText('Live model: closed.')).toHaveFocus();
     });
+    expect(screen.getByRole('button', { name: 'Live model (needs passcode)' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
   });
 
   it('shows an open session the server reports on load', async () => {
@@ -201,7 +218,8 @@ describe('Console banner', () => {
   it('says demo mode while live is closed', async () => {
     render(<Console client={idleRunClient} liveClient={createLiveClient({})} />);
 
-    expect(await screen.findByText('Live model: closed.')).toBeInTheDocument();
+    await openLiveDisclosure();
+    expect(screen.getByText('Live model: closed.')).toBeInTheDocument();
     expect(
       screen.getByText('Demo mode: scripted agent. No AI service is called. No real refunds.'),
     ).toBeInTheDocument();
@@ -217,7 +235,8 @@ describe('Console banner', () => {
       },
     };
     render(<Console client={idleRunClient} liveClient={liveClient} />);
-    await screen.findByText('Live model: closed.');
+    await openLiveDisclosure();
+    expect(screen.getByText('Live model: closed.')).toBeInTheDocument();
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Run' }));

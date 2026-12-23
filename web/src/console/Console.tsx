@@ -263,7 +263,7 @@ function useApprovalReturn(
       return;
     }
     pending.current = false;
-    approvalRef.current?.focus();
+    approvalRef.current?.focus({ preventScroll: true });
   }, [mobileTab, approvalRef]);
   return () => {
     pending.current = true;

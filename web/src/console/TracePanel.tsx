@@ -2,6 +2,8 @@ import type { ReactElement } from 'react';
 import { Disclosure } from '../components/Disclosure.js';
 import { formatEventTime, type TraceRowView } from '../state/trace-rows.js';
 import { EMPTY_TRACE } from './labels.js';
+import { useFrozenEnter } from './useFrozenEnter.js';
+import { useHasPainted } from './useHasPainted.js';
 
 type TracePanelProps = {
   rows: TraceRowView[];
@@ -10,6 +12,7 @@ type TracePanelProps = {
 export const NEEDS_ATTENTION_TEXT = 'Needs attention:';
 
 export function TracePanel({ rows }: TracePanelProps): ReactElement {
+  const hasPainted = useHasPainted();
   if (rows.length === 0) {
     return <p>{EMPTY_TRACE}</p>;
   }
@@ -17,19 +20,28 @@ export function TracePanel({ rows }: TracePanelProps): ReactElement {
     // role="list" keeps list semantics in Safari, which drops them when list-style is none.
     <ol className="stack trace-list" role="list">
       {rows.map((row) => (
-        <li key={`${row.kind}-${row.id}`} className={traceRowClass(row)}>
-          <Disclosure summary={<TraceSummary row={row} />}>{traceDetail(row)}</Disclosure>
-        </li>
+        <TraceRow key={`${row.kind}-${row.id}`} row={row} hasPainted={hasPainted} />
       ))}
     </ol>
   );
 }
 
-function traceRowClass(row: TraceRowView): string {
-  if (row.isIndented) {
-    return 'trace-row trace-row--indented';
+function TraceRow({ row, hasPainted }: { row: TraceRowView; hasPainted: boolean }): ReactElement {
+  const arrivedAt = row.kind === 'unreadable' ? null : row.at;
+  const shouldEnter = useFrozenEnter(hasPainted, arrivedAt);
+  return (
+    <li key={`${row.kind}-${row.id}`} className={traceRowClass(row, shouldEnter)}>
+      <Disclosure summary={<TraceSummary row={row} />}>{traceDetail(row)}</Disclosure>
+    </li>
+  );
+}
+
+function traceRowClass(row: TraceRowView, shouldEnter: boolean): string {
+  const indentClass = row.isIndented ? 'trace-row trace-row--indented' : 'trace-row';
+  if (shouldEnter) {
+    return `${indentClass} row-enter`;
   }
-  return 'trace-row';
+  return indentClass;
 }
 
 // Spaces between the spans keep the button's accessible name readable.

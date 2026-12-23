@@ -8,6 +8,8 @@ import { IDLE_HINT, JUMP_TO_LATEST, WORKING_TEXT } from './labels.js';
 import type { ApprovalRequestEvent, DecideApproval } from './ApprovalCard.js';
 import { RunStatus } from './run-status.js';
 import type { SessionNotice } from './useRunSession.js';
+import { useFrozenEnter } from './useFrozenEnter.js';
+import { useHasPainted } from './useHasPainted.js';
 import { usePinnedScroll } from './usePinnedScroll.js';
 
 type RunAreaProps = {
@@ -36,6 +38,7 @@ type RunAreaProps = {
 export function RunArea(props: RunAreaProps): ReactElement {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const hasPainted = useHasPainted();
   const scroll = usePinnedScroll(scrollKeyFor(props), scrollerRef, endRef);
   return (
     <div
@@ -45,7 +48,12 @@ export function RunArea(props: RunAreaProps): ReactElement {
       tabIndex={0}
       aria-label="Run log"
     >
-      <RunLog state={props.state} messages={props.messages} toolRows={props.toolRows} />
+      <RunLog
+        state={props.state}
+        messages={props.messages}
+        toolRows={props.toolRows}
+        hasPainted={hasPainted}
+      />
       <RunStatus
         state={props.state}
         guardText={props.guardText}
@@ -64,6 +72,7 @@ export function RunArea(props: RunAreaProps): ReactElement {
         errorRef={props.errorRef}
         approvalRef={props.approvalRef}
         decisionRef={props.decisionRef}
+        hasPainted={hasPainted}
         onDecide={props.onDecide}
       />
       {scroll.showJump ? (
@@ -85,12 +94,13 @@ function RunLog(props: {
   state: RunUiState;
   messages: AgentMessageView[];
   toolRows: ToolRowView[];
+  hasPainted: boolean;
 }): ReactElement {
   return (
     <>
       <WorkingRow state={props.state} hasMessages={props.messages.length > 0} />
-      <AgentLines messages={props.messages} />
-      <ToolList rows={props.toolRows} />
+      <AgentLines messages={props.messages} hasPainted={props.hasPainted} />
+      <ToolList rows={props.toolRows} hasPainted={props.hasPainted} />
     </>
   );
 }
@@ -116,28 +126,62 @@ function WorkingRow({
   );
 }
 
-function AgentLines({ messages }: { messages: AgentMessageView[] }): ReactElement {
+function AgentLines({
+  messages,
+  hasPainted,
+}: {
+  messages: AgentMessageView[];
+  hasPainted: boolean;
+}): ReactElement {
   return (
     <>
       {messages.map((message) => (
-        <p key={message.callId} className="agent-line">
-          <span className="agent-label">Agent</span>
-          <span>{message.text}</span>
-        </p>
+        <AgentLine key={message.callId} message={message} hasPainted={hasPainted} />
       ))}
     </>
   );
 }
 
-function ToolList({ rows }: { rows: ToolRowView[] }): ReactElement {
+function AgentLine({
+  message,
+  hasPainted,
+}: {
+  message: AgentMessageView;
+  hasPainted: boolean;
+}): ReactElement {
+  const shouldEnter = useFrozenEnter(hasPainted, message.arrivedAt);
+  return (
+    <p className={shouldEnter ? 'agent-line row-enter' : 'agent-line'}>
+      <span className="agent-label">Agent</span>
+      <span>{message.text}</span>
+    </p>
+  );
+}
+
+function ToolList({
+  rows,
+  hasPainted,
+}: {
+  rows: ToolRowView[];
+  hasPainted: boolean;
+}): ReactElement {
   return (
     <>
       {rows.map((row) => (
-        <Disclosure key={row.callId} summary={<ToolSummary row={row} />}>
-          <ToolJson row={row} />
-        </Disclosure>
+        <ToolRow key={row.callId} row={row} hasPainted={hasPainted} />
       ))}
     </>
+  );
+}
+
+function ToolRow({ row, hasPainted }: { row: ToolRowView; hasPainted: boolean }): ReactElement {
+  const shouldEnter = useFrozenEnter(hasPainted, row.arrivedAt);
+  return (
+    <div className={shouldEnter ? 'tool-row row-enter' : 'tool-row'}>
+      <Disclosure summary={<ToolSummary row={row} />}>
+        <ToolJson row={row} />
+      </Disclosure>
+    </div>
   );
 }
 

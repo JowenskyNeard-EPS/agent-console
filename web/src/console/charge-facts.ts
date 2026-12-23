@@ -15,6 +15,6 @@ export function chargeFacts(scenarioId: string): ChargeFacts {
   if (charge === undefined) {
     return { customerMessage: scenario.customerMessage, chargeLabel: scenario.chargeId };
   }
-  const chargeLabel = `${charge.chargeId}, ${formatCents(charge.totalCents)}, ${formatDaysAgo(charge.chargedAt)}`;
+  const chargeLabel = `${formatCents(charge.totalCents)}, ${formatDaysAgo(charge.chargedAt)}, ID ${charge.chargeId}`;
   return { customerMessage: charge.customerMessage, chargeLabel };
 }

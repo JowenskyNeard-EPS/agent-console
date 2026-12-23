@@ -87,10 +87,10 @@ describe('ThemeControl', () => {
   });
 
   it('hides the mark on unpressed options with visibility, which keeps its room', () => {
-    const componentsCss = readFileSync(join(cwd(), 'src', 'styles', 'components.css'), 'utf8');
-    const ruleStart = componentsCss.indexOf(".theme-option[aria-pressed='false'] .theme-check {");
+    const panelsCss = readFileSync(join(cwd(), 'src', 'styles', 'panels.css'), 'utf8');
+    const ruleStart = panelsCss.indexOf(".theme-option[aria-pressed='false'] .theme-check {");
     expect(ruleStart).toBeGreaterThanOrEqual(0);
-    const rule = componentsCss.slice(ruleStart, componentsCss.indexOf('}', ruleStart));
+    const rule = panelsCss.slice(ruleStart, panelsCss.indexOf('}', ruleStart));
     expect(rule).toContain('visibility: hidden');
     expect(rule).not.toContain('display');
   });
