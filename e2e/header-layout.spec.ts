@@ -31,7 +31,7 @@ async function readHeaderContentRightEdge(page: Page): Promise<number> {
   const headerPaddingRightPx: unknown = await page.evaluate(
     `parseFloat(getComputedStyle(document.querySelector('.header-bar')).paddingRight)`,
   );
-  expect(typeof headerPaddingRightPx).toBe('number');
+  expect(Number.isFinite(headerPaddingRightPx)).toBe(true);
   return rightEdge(headerBox) - Number(headerPaddingRightPx);
 }
 
@@ -46,14 +46,27 @@ test('the status pill, Dark and Transitions end at the header content edge at 36
   const transitionsBox = await readBox(page.getByRole('tab', { name: 'Transitions', exact: true }));
   const headerContentRightEdge = await readHeaderContentRightEdge(page);
 
+  // Every right edge goes in the failure message, so a failed run shows where each one ended.
+  const measuredEdges = [
+    `pill ${String(rightEdge(pillBox))}`,
+    `Dark ${String(rightEdge(darkBox))}`,
+    `Transitions ${String(rightEdge(transitionsBox))}`,
+    `header content ${String(headerContentRightEdge)}`,
+  ].join(', ');
+
   expect(pillBox.y).toBeGreaterThanOrEqual(bannerBox.y + bannerBox.height);
-  expect(Math.abs(rightEdge(pillBox) - rightEdge(darkBox))).toBeLessThanOrEqual(ALLOWED_OFFSET_PX);
-  expect(Math.abs(rightEdge(pillBox) - rightEdge(transitionsBox))).toBeLessThanOrEqual(
-    ALLOWED_OFFSET_PX,
-  );
-  expect(Math.abs(rightEdge(pillBox) - headerContentRightEdge)).toBeLessThanOrEqual(
-    ALLOWED_OFFSET_PX,
-  );
+  expect(
+    Math.abs(rightEdge(pillBox) - rightEdge(darkBox)),
+    `pill and Dark right edges (${measuredEdges})`,
+  ).toBeLessThanOrEqual(ALLOWED_OFFSET_PX);
+  expect(
+    Math.abs(rightEdge(pillBox) - rightEdge(transitionsBox)),
+    `pill and Transitions right edges (${measuredEdges})`,
+  ).toBeLessThanOrEqual(ALLOWED_OFFSET_PX);
+  expect(
+    Math.abs(rightEdge(pillBox) - headerContentRightEdge),
+    `pill and header content right edges (${measuredEdges})`,
+  ).toBeLessThanOrEqual(ALLOWED_OFFSET_PX);
 });
 
 test('the stretched theme buttons and tabs keep one line at 360px', async ({ page }) => {
@@ -63,7 +76,7 @@ test('the stretched theme buttons and tabs keep one line at 360px', async ({ pag
   const controlHeightPx: unknown = await page.evaluate(
     `parseFloat(getComputedStyle(document.querySelector('.theme-option')).minHeight)`,
   );
-  expect(typeof controlHeightPx).toBe('number');
+  expect(Number.isFinite(controlHeightPx)).toBe(true);
   const stretchedButtons = page.locator('.theme-option, .mobile-tabs .tab-button');
   const buttonCount = await stretchedButtons.count();
   expect(buttonCount).toBe(8);
