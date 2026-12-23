@@ -27,10 +27,8 @@ test('the status pill lines up with the heading when it wraps at 360px', async (
   const bannerBox = await readBox(page.locator('.demo-banner'));
   const pillBox = await readBox(page.locator('.status-slot .status-pill'));
 
-  const pillIsOnItsOwnRowBelowBanner = pillBox.y >= bannerBox.y + bannerBox.height;
-  if (pillIsOnItsOwnRowBelowBanner) {
-    expect(Math.abs(pillBox.x - headingBox.x)).toBeLessThanOrEqual(ALLOWED_OFFSET_PX);
-  }
+  expect(pillBox.y).toBeGreaterThanOrEqual(bannerBox.y + bannerBox.height);
+  expect(Math.abs(pillBox.x - headingBox.x)).toBeLessThanOrEqual(ALLOWED_OFFSET_PX);
 });
 
 test('the status pill stays at the right edge of the header at 1280px', async ({ page }) => {
