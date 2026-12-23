@@ -39,10 +39,14 @@ test('duplicate_charge waits for a decision and Stop voids it', async ({ page })
     page.getByText('Within 60 days. Refund allowed up to $48.00.', { exact: true }),
   ).toBeVisible();
   await expectNoViolations(page);
+  const refundRow = page.getByRole('button', { name: /^Refund proposed/ });
+  await expect(refundRow).toContainText('waiting for your decision');
 
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(page.getByText('Stopped', { exact: true })).toBeVisible();
   await expect(page.getByText('Approval cancelled.', { exact: true })).toBeVisible();
+  await expect(refundRow).toContainText('Not completed');
+  await expect(page.getByRole('button', { name: /Issued refund/ })).toHaveCount(0);
   await expect(page.getByText('No refund was issued in this run.', { exact: true })).toBeVisible();
 });
 
@@ -111,29 +115,33 @@ test('duplicate_charge approves the proposed refund', async ({ page }) => {
   await expectNoViolations(page);
 });
 
-test('over_limit refuses the proposed amount and accepts an edited one', async ({ page }) => {
+test('over_limit disables Approve and approves the maximum through Edit amount', async ({
+  page,
+}) => {
   await page.goto('/');
   await chooseScenario(page, 'Agent proposes more than the policy allows');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Approve refund?' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Approve $48.00', exact: true }).click();
-  const refusal = page.getByText('Not allowed: the amount must be between $0.01 and $30.00.', {
-    exact: true,
-  });
-  await expect(refusal).toBeFocused();
-  await expect(page.getByRole('heading', { name: 'Approve refund?' })).toBeVisible();
+  const overLimitText =
+    'The agent asked for more than the policy allows. The most you can approve is $30.00.';
+  await expect(page.getByText(overLimitText, { exact: true })).toBeVisible();
+  const approveButton = page.getByRole('button', { name: 'Approve $48.00', exact: true });
+  await expect(approveButton).toBeDisabled();
+  await expect(approveButton).toHaveAccessibleDescription(overLimitText);
 
-  await page.getByRole('button', { name: 'Edit amount', exact: true }).click();
+  const editButton = page.getByRole('button', { name: 'Edit amount', exact: true });
+  await editButton.click();
   const amountField = page.getByLabel('Refund amount in dollars');
   await expect(amountField).toBeFocused();
+  await expect(amountField).toHaveValue('30.00');
   await expect(page.getByText('Maximum allowed: $30.00', { exact: true })).toBeVisible();
   await expectNoViolations(page);
 
   await amountField.press('Escape');
-  await expect(page.getByRole('button', { name: 'Edit amount', exact: true })).toBeFocused();
-  await page.getByRole('button', { name: 'Edit amount', exact: true }).click();
-  await page.getByLabel('Refund amount in dollars').fill('30');
+  await expect(editButton).toBeFocused();
+  await editButton.click();
+  await expect(page.getByLabel('Refund amount in dollars')).toHaveValue('30.00');
   await page.getByRole('button', { name: 'Approve edited amount', exact: true }).click();
 
   await expect(

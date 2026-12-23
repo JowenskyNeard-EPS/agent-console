@@ -12,9 +12,11 @@ describe('scenario replays', () => {
     const view = reduceRun(events);
     expect(view.state).toBe('awaiting_approval');
     const rows = buildToolRows(events, view.state);
-    expect(
-      rows.some((row) => row.toolName === 'issue_refund' && row.statusText === 'running'),
-    ).toBe(true);
+    const refundRow = rows.find((row) => row.toolName === 'issue_refund');
+    expect(refundRow).toMatchObject({
+      label: 'Refund proposed',
+      statusText: 'waiting for your decision',
+    });
   });
 
   it('ends an approved duplicate_charge with the approved amount', () => {

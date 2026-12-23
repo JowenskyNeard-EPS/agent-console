@@ -58,7 +58,7 @@ Merged:
 - Themes: light and dark tokens in `web/src/styles/tokens.css` and a System, Light, Dark control in the header (`web/src/console/ThemeControl.tsx`). The page is dark with nothing stored; System is stored like Light and Dark. The choice is kept in localStorage and applied by an inline script in `web/index.html` before the first paint. Colors follow the Storybook palette, lime only for the primary action, focus and selected states. `tokens-contrast.test.ts` checks AA in every theme path.
 - State map and tabs: the Developer view draws one vertical state map from the transition table (`web/src/console/StateMap.tsx`). The inspector tabs are Trace, Developer, Transitions (the transition table) and Rules (read-only policy text, window from `REFUND_WINDOW_DAYS`), from one tab list (`web/src/console/tabs.ts`).
 
-UX polish (case card, select chevron, eased motion, approval card in view), the same-width scenario dropdown (`web/src/components/Select.tsx`) and the mobile header's shared right edge (status pill, Dark button and first tab row) are merged. Next: final deploy.
+UX polish (case card, select chevron, eased motion, approval card in view), the same-width scenario dropdown (`web/src/components/Select.tsx`), the mobile header's shared right edge (status pill, Dark button and first tab row) and the approval honesty fixes (the refund row reads "Refund proposed" while waiting; an over-limit proposal disables Approve and steers to Edit amount, prefilled with the maximum) are merged. Next: final deploy.
 
 Held: Evals (on hold at the maintainer's word, not cut).
 

@@ -19,13 +19,24 @@ const TOOL_LABELS: Record<ToolName, string> = {
   issue_refund: 'Issued refund (mock)',
 };
 
+// Nothing is issued until a human approves, so an unfinished refund call that went to approval
+// reads as a proposal while it waits and after a rejection, an expiry or a Stop.
+export const REFUND_PROPOSED_LABEL = 'Refund proposed';
+export const WAITING_FOR_DECISION_TEXT = 'waiting for your decision';
+export const NOT_COMPLETED_TEXT = 'Not completed';
+
 export function buildToolRows(events: StoredEvent[], state: RunUiState): ToolRowView[] {
   const rows: ToolRowView[] = [];
   for (const event of events) {
     if (event.type !== 'tool_call') {
       continue;
     }
-    rows.push(buildToolRow(event, findToolResult(events, event.callId), state));
+    const toolResult = findToolResult(events, event.callId);
+    if (isUnfinishedProposal(events, event.callId, toolResult, state)) {
+      rows.push(buildProposalRow(event, state));
+      continue;
+    }
+    rows.push(buildToolRow(event, toolResult, state));
   }
   return rows;
 }
@@ -52,6 +63,62 @@ function buildToolRow(
   };
 }
 
+// After an approval, the refund call keeps its usual label while the mock refund runs. A rejection
+// arrives one event before the run ends, so it reads as a proposal in that moment too.
+function isUnfinishedProposal(
+  events: StoredEvent[],
+  callId: string,
+  toolResult: (StoredEvent & { type: 'tool_result' }) | null,
+  state: RunUiState,
+): boolean {
+  const approvalRequest = findApprovalRequest(events, callId);
+  if (toolResult !== null || approvalRequest === null) {
+    return false;
+  }
+  if (isTerminalRunState(state)) {
+    return true;
+  }
+  return !hasApprovedDecision(events, approvalRequest.approvalId);
+}
+
+function findApprovalRequest(
+  events: StoredEvent[],
+  callId: string,
+): (StoredEvent & { type: 'approval_requested' }) | null {
+  for (const event of events) {
+    if (event.type === 'approval_requested' && event.callId === callId) {
+      return event;
+    }
+  }
+  return null;
+}
+
+function hasApprovedDecision(events: StoredEvent[], approvalId: string): boolean {
+  return events.some(
+    (event) =>
+      event.type === 'approval_decided' &&
+      event.approvalId === approvalId &&
+      event.decision === 'approved',
+  );
+}
+
+function buildProposalRow(
+  toolCall: StoredEvent & { type: 'tool_call' },
+  state: RunUiState,
+): ToolRowView {
+  return {
+    callId: toolCall.callId,
+    toolName: toolCall.toolName,
+    label: REFUND_PROPOSED_LABEL,
+    statusText: state === 'awaiting_approval' ? WAITING_FOR_DECISION_TEXT : NOT_COMPLETED_TEXT,
+    durationText: null,
+    failureText: null,
+    argumentsJson: JSON.stringify(toolCall.arguments, null, 2),
+    resultJson: null,
+    arrivedAt: toolCall.at,
+  };
+}
+
 function findToolResult(
   events: StoredEvent[],
   callId: string,
@@ -70,7 +137,7 @@ function toolStatusText(
 ): string {
   if (toolResult === null) {
     if (isTerminalRunState(state)) {
-      return 'Not completed';
+      return NOT_COMPLETED_TEXT;
     }
     return 'running';
   }

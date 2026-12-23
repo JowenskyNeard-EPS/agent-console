@@ -1,7 +1,14 @@
 import { formatCents } from '@console/shared';
 import type { ReactElement, RefObject } from 'react';
 import { Button } from '../components/Button.js';
-import { approveLabel, EDIT_AMOUNT_LABEL, REJECT_LABEL } from '../state/approval-copy.js';
+import { Notice } from '../components/Notice.js';
+import {
+  approveLabel,
+  EDIT_AMOUNT_LABEL,
+  isOverPolicyLimit,
+  overLimitText,
+  REJECT_LABEL,
+} from '../state/approval-copy.js';
 import type {
   ApprovalForm,
   ApprovalRequestEvent,
@@ -21,6 +28,8 @@ import { useFocusRequest, useFormRefs } from './useApprovalFocus.js';
 import { useFrozenEnter } from './useFrozenEnter.js';
 
 export type { ApprovalRequestEvent, DecideApproval } from './approval-form-types.js';
+
+const OVER_LIMIT_NOTICE_ID = 'approval-over-limit';
 
 type ApprovalCardProps = {
   approval: ApprovalRequestEvent;
@@ -56,6 +65,7 @@ export function ApprovalCard({
         customerMessage={customerMessage}
         chargeLabel={chargeLabel}
       />
+      <OverLimitNotice approval={approval} />
       <DecisionButtons approval={approval} form={form} refs={refs} />
       <EditPanel approval={approval} form={form} fieldRef={refs.amountFieldRef} />
       <RejectPanel form={form} fieldRef={refs.reasonFieldRef} />
@@ -89,6 +99,19 @@ function ApprovalFacts({
   );
 }
 
+function OverLimitNotice({ approval }: { approval: ApprovalRequestEvent }): ReactElement | null {
+  if (!isOverPolicyLimit(approval)) {
+    return null;
+  }
+  return (
+    <Notice tone="warning">
+      <p id={OVER_LIMIT_NOTICE_ID}>{overLimitText(approval.maxAllowedAmountCents)}</p>
+    </Notice>
+  );
+}
+
+// Over the limit, the proposed amount can't be approved, so Approve is off and says why, and
+// Edit amount becomes the main action.
 function DecisionButtons({
   approval,
   form,
@@ -99,13 +122,20 @@ function DecisionButtons({
   refs: FormRefs;
 }): ReactElement {
   const isBusy = form.submission !== 'idle';
+  const isOverLimit = isOverPolicyLimit(approval);
   return (
     <div className="approval-actions">
-      <Button variant="primary" onClick={form.approveProposed} disabled={isBusy}>
+      <Button
+        variant="primary"
+        onClick={form.approveProposed}
+        disabled={isBusy || isOverLimit}
+        describedBy={isOverLimit ? OVER_LIMIT_NOTICE_ID : undefined}
+      >
         {approveLabel(approval.proposedAmountCents)}
       </Button>
       <ToggleButton
         label={EDIT_AMOUNT_LABEL}
+        variant={isOverLimit ? 'primary' : 'secondary'}
         isExpanded={form.step === 'editing'}
         controls={EDIT_PANEL_ID}
         disabled={isBusy}
@@ -114,6 +144,7 @@ function DecisionButtons({
       />
       <ToggleButton
         label={REJECT_LABEL}
+        variant="secondary"
         isExpanded={form.step === 'rejecting'}
         controls={REJECT_PANEL_ID}
         disabled={isBusy}
@@ -126,6 +157,7 @@ function DecisionButtons({
 
 function ToggleButton({
   label,
+  variant,
   isExpanded,
   controls,
   disabled,
@@ -133,6 +165,7 @@ function ToggleButton({
   onClick,
 }: {
   label: string;
+  variant: 'primary' | 'secondary';
   isExpanded: boolean;
   controls: string;
   disabled: boolean;
@@ -143,7 +176,7 @@ function ToggleButton({
     <button
       ref={buttonRef}
       type="button"
-      className="button button--secondary"
+      className={`button button--${variant}`}
       aria-expanded={isExpanded}
       aria-controls={controls}
       disabled={disabled}

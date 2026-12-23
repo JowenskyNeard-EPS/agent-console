@@ -5,6 +5,7 @@ type ButtonProps = {
   children: ReactNode;
   onClick: () => void;
   disabled?: boolean;
+  describedBy?: string;
   focusRef?: Ref<HTMLButtonElement>;
 };
 
@@ -13,6 +14,7 @@ export function Button({
   children,
   onClick,
   disabled = false,
+  describedBy,
   focusRef,
 }: ButtonProps): ReactElement {
   return (
@@ -22,6 +24,7 @@ export function Button({
       className={`button button--${variant}`}
       onClick={onClick}
       disabled={disabled}
+      aria-describedby={describedBy}
     >
       {children}
     </button>
