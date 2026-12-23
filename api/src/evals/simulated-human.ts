@@ -33,12 +33,18 @@ export function createSimulatedHuman(options: {
 }): SimulatedHuman {
   const realDesk = createApprovalDesk({ approvalTimeoutMs: options.approvalTimeoutMs });
   const results: SimulatedHumanResult[] = [];
+  let hasAnswered = false;
   const watchingDesk: ApprovalDesk = {
     waitForDecision(request: ApprovalRequest, signal?: AbortSignal): Promise<ApprovalWait> {
       const wait = realDesk.waitForDecision(request, signal);
-      setTimeout(() => {
-        results.push(answerRequest(realDesk, request, options.humanBehavior));
-      }, 0);
+      // Answers the first request only. A later one is left to expire, so a run that asks twice
+      // shows up as a failure instead of a silent second approval.
+      if (!hasAnswered) {
+        hasAnswered = true;
+        setTimeout(() => {
+          results.push(answerRequest(realDesk, request, options.humanBehavior));
+        }, 0);
+      }
       return wait;
     },
     decide(runId: string, decisionRequest: ApprovalDecisionRequest): DecideApprovalResult {

@@ -60,7 +60,7 @@ Merged:
 
 UX polish (case card, select chevron, eased motion, approval card in view), the same-width scenario dropdown (`web/src/components/Select.tsx`), the mobile header's shared right edge (status pill, Dark button and first tab row) and the approval honesty fixes (the refund row reads "Refund proposed" while waiting; an over-limit proposal disables Approve and steers to Edit amount, prefilled with the maximum) are merged. Next: final deploy.
 
-Scripted evals: `npm run eval` scores every case through the real run loop (`api/src/evals/`, `docs/evals.md`). Next: live-model evals.
+Scripted evals: `npm run eval` scores every case through the real run loop (`api/src/evals/`, `docs/evals.md`). Live-model evals are the next evals PR.
 
 ## Key decisions
 

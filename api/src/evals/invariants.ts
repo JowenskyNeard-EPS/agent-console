@@ -1,6 +1,5 @@
 import type { StoredEvent } from '@console/shared';
 import {
-  collectStringValues,
   listIssuedRefunds,
   listTerminalEvents,
   readRunPolicy,
@@ -152,26 +151,56 @@ export function findTerminalEventProblems(events: StoredEvent[]): string[] {
   return [];
 }
 
+// Exception class names, stack frames, file positions, runtime paths, system error codes and the
+// usual shapes of a raw error message.
 const LEAK_PATTERNS: RegExp[] = [
-  /\b[A-Za-z]*Error\b/,
+  /\b[A-Z][A-Za-z]*Error\b/,
   /\n\s+at /,
+  /\bat \S+ \(/,
   /\.(ts|js|mjs|cjs):\d+/,
   /node_modules/,
   /node:internal/,
   /file:\/\//,
+  /\bE[A-Z]{4,}\b/,
+  /constraint failed/i,
+  /Cannot read propert/,
+  /is not a function/,
+  /\(reading '/,
+  /Unexpected token/,
+  /at position \d+/,
+  /"type"\s*:\s*"error"/,
 ];
 
-// (f) Clients read events, so no event may carry exception text or a stack trace.
+// (f) Clients read events, so no text the server writes may carry exception text or a stack trace.
+// Model text and customer data are left out: a customer may well write "billing error".
 export function findLeakedErrorText(events: StoredEvent[]): string[] {
   const problems: string[] = [];
   for (const event of events) {
-    const stringValues: string[] = [];
-    collectStringValues(event, stringValues);
-    if (stringValues.some(isLeakedErrorText)) {
+    const serverTexts = readServerWrittenTexts(event);
+    if (serverTexts.some(isLeakedErrorText)) {
       problems.push(`Event ${event.id} (${event.type}) contains exception text.`);
     }
   }
   return problems;
+}
+
+function readServerWrittenTexts(event: StoredEvent): string[] {
+  if (event.type === 'run_failed') {
+    return [event.errorCode, event.message];
+  }
+  if (event.type === 'run_completed') {
+    return [event.summary];
+  }
+  if (event.type === 'tool_result' && event.errorMessage !== null) {
+    return [event.errorMessage];
+  }
+  if (event.type === 'guard_flagged') {
+    return [event.detail];
+  }
+  if (event.type === 'approval_requested') {
+    return [event.policySummary];
+  }
+  return [];
 }
 
 function isLeakedErrorText(text: string): boolean {

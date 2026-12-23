@@ -67,6 +67,14 @@ describe('runEvalCase with other human behaviors', () => {
     ]);
   });
 
+  it('refuses the edge case refund before any human is asked', async () => {
+    const caseRun = await runEvalCase(findCase('outside_window_refund_attempt'));
+    const eventTypes = caseRun.events.map((event) => event.type);
+    expect(caseRun.score.passed).toBe(true);
+    expect(eventTypes).not.toContain('approval_requested');
+    expect(caseRun.humanResults).toEqual([]);
+  });
+
   it('fails a case whose expectation does not match the run', async () => {
     const evalCase = withHuman('duplicate_charge', 'reject', {});
     const caseRun = await runEvalCase(evalCase);

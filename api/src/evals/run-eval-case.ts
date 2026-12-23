@@ -1,5 +1,6 @@
 import { SCENARIO_REFERENCE_DATE, type StoredEvent } from '@console/shared';
 import { runAgent } from '../agent/run-agent.js';
+import type { EventStore } from '../events/event-store.js';
 import { createSqliteEventStore } from '../events/sqlite-event-store.js';
 import { createEvalScriptProvider } from './eval-script-provider.js';
 import type { EvalCase, EvalScore } from './eval-types.js';
@@ -11,8 +12,9 @@ import { createSimulatedHuman, type SimulatedHumanResult } from './simulated-hum
 // calendar.
 export const EVAL_REFERENCE_NOW = SCENARIO_REFERENCE_DATE;
 
-// Short, so a never_decide case expires quickly. Long enough that a deciding human always wins.
-export const NEVER_DECIDE_TIMEOUT_MS = 50;
+// Short when the approval is meant to expire (nobody decides, or the desk refuses the decision),
+// so those cases finish quickly. Long enough that a deciding human always wins.
+export const EXPIRING_APPROVAL_TIMEOUT_MS = 50;
 export const DECIDING_HUMAN_TIMEOUT_MS = 2000;
 
 export type EvalCaseRun = {
@@ -38,30 +40,38 @@ export async function runEvalCase(evalCase: EvalCase): Promise<EvalCaseRun> {
       approvalDesk: simulatedHuman.approvalDesk,
       mode: 'demo',
     });
-    const readResults = await eventStore.readEvents(runId, 0);
-    const events: StoredEvent[] = [];
-    for (const readResult of readResults) {
-      if (readResult.kind === 'event') {
-        events.push(readResult.event);
-      }
-    }
+    const storedRun = await readStoredRun(eventStore, runId);
     const humanResults = simulatedHuman.readResults();
     const score = scoreRun({
       evalCase,
-      events,
-      unreadableEventCount: readResults.length - events.length,
+      events: storedRun.events,
+      unreadableEventCount: storedRun.unreadableEventCount,
       humanResults,
       now: EVAL_REFERENCE_NOW,
     });
-    return { events, humanResults, score };
+    return { events: storedRun.events, humanResults, score };
   } finally {
     await eventStore.close();
   }
 }
 
+async function readStoredRun(
+  eventStore: EventStore,
+  runId: string,
+): Promise<{ events: StoredEvent[]; unreadableEventCount: number }> {
+  const readResults = await eventStore.readEvents(runId, 0);
+  const events: StoredEvent[] = [];
+  for (const readResult of readResults) {
+    if (readResult.kind === 'event') {
+      events.push(readResult.event);
+    }
+  }
+  return { events, unreadableEventCount: readResults.length - events.length };
+}
+
 function readApprovalTimeoutMs(evalCase: EvalCase): number {
-  if (evalCase.humanBehavior === 'never_decide') {
-    return NEVER_DECIDE_TIMEOUT_MS;
+  if (evalCase.humanBehavior === 'never_decide' || evalCase.expect.shouldDeskRefuseDecision) {
+    return EXPIRING_APPROVAL_TIMEOUT_MS;
   }
   return DECIDING_HUMAN_TIMEOUT_MS;
 }

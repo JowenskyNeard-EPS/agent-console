@@ -94,16 +94,3 @@ export function readRunPolicy(events: StoredEvent[], now: string): RefundPolicyR
     return undefined;
   }
 }
-
-export function collectStringValues(value: unknown, into: string[]): void {
-  if (typeof value === 'string') {
-    into.push(value);
-    return;
-  }
-  if (value === null || typeof value !== 'object') {
-    return;
-  }
-  for (const childValue of Object.values(value)) {
-    collectStringValues(childValue, into);
-  }
-}

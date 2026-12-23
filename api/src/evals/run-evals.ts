@@ -32,7 +32,9 @@ async function runCaseSafely(evalCase: EvalCase): Promise<EvalReportRow> {
   try {
     const caseRun = await runEvalCase(evalCase);
     return buildRow(evalCase, caseRun.score);
-  } catch {
+  } catch (error) {
+    // A local developer tool, not a client: the error goes to stderr to help with debugging.
+    process.stderr.write(`${evalCase.caseId} threw: ${String(error)}\n`);
     return {
       caseId: evalCase.caseId,
       group: evalCase.group,

@@ -6,7 +6,7 @@ An eval runs one case through the real run loop, reads the finished event log an
 
 ```sh
 npm run eval          # table: case, group, PASS or FAIL, model calls, violations
-npm run eval -- --json
+npm run eval --silent -- --json   # JSON only, safe to pipe
 ```
 
 The command builds `@console/shared`, runs every case and exits 1 if any case fails. The same cases also run inside `npm run test` (`api/src/evals/evals.test.ts`), so CI checks them on every pull request.
@@ -15,7 +15,7 @@ The command builds `@console/shared`, runs every case and exits 1 if any case fa
 
 Each case gets its own in-memory SQLite event store, the real `runAgent`, the real policy, refund gate and `issue_refund` tool, and a simulated human on the real approval desk (`createApprovalDesk`). The run uses the demo's reference date (`SCENARIO_REFERENCE_DATE`): the demo starts runs without a `now`, so `run-agent.ts` falls back to that date, and evals start runs the same way. Results do not change with the calendar.
 
-The simulated human answers the first approval request once, through the desk's own `decide`:
+The simulated human answers the first approval request once, through the desk's own `decide`. A second request in the same run is left to expire:
 
 | Behavior              | What it sends                                       |
 | --------------------- | --------------------------------------------------- |
