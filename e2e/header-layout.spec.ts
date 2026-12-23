@@ -14,21 +14,65 @@ async function readBox(locator: Locator): Promise<Box> {
   return box;
 }
 
+function rightEdge(box: Box): number {
+  return box.x + box.width;
+}
+
 async function openConsole(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: 'Agent Console' })).toBeVisible();
   await expect(page.locator('.status-slot .status-pill')).toBeVisible();
 }
 
-test('the status pill lines up with the heading when it wraps at 360px', async ({ page }) => {
+// The header's right edge inside its padding, where the header content ends.
+async function readHeaderContentRightEdge(page: Page): Promise<number> {
+  const headerBox = await readBox(page.locator('.header-bar'));
+  // A string expression, because the e2e tsconfig has no DOM types.
+  const headerPaddingRightPx: unknown = await page.evaluate(
+    `parseFloat(getComputedStyle(document.querySelector('.header-bar')).paddingRight)`,
+  );
+  expect(typeof headerPaddingRightPx).toBe('number');
+  return rightEdge(headerBox) - Number(headerPaddingRightPx);
+}
+
+test('the status pill, Dark and Transitions end at the header content edge at 360px', async ({
+  page,
+}) => {
   await page.setViewportSize(MOBILE);
   await openConsole(page);
-  const headingBox = await readBox(page.getByRole('heading', { level: 1, name: 'Agent Console' }));
   const bannerBox = await readBox(page.locator('.demo-banner'));
   const pillBox = await readBox(page.locator('.status-slot .status-pill'));
+  const darkBox = await readBox(page.getByRole('button', { name: 'Dark', exact: true }));
+  const transitionsBox = await readBox(page.getByRole('tab', { name: 'Transitions', exact: true }));
+  const headerContentRightEdge = await readHeaderContentRightEdge(page);
 
   expect(pillBox.y).toBeGreaterThanOrEqual(bannerBox.y + bannerBox.height);
-  expect(Math.abs(pillBox.x - headingBox.x)).toBeLessThanOrEqual(ALLOWED_OFFSET_PX);
+  expect(Math.abs(rightEdge(pillBox) - rightEdge(darkBox))).toBeLessThanOrEqual(ALLOWED_OFFSET_PX);
+  expect(Math.abs(rightEdge(pillBox) - rightEdge(transitionsBox))).toBeLessThanOrEqual(
+    ALLOWED_OFFSET_PX,
+  );
+  expect(Math.abs(rightEdge(pillBox) - headerContentRightEdge)).toBeLessThanOrEqual(
+    ALLOWED_OFFSET_PX,
+  );
+});
+
+test('the stretched theme buttons and tabs keep one line at 360px', async ({ page }) => {
+  await page.setViewportSize(MOBILE);
+  await openConsole(page);
+  // A string expression, because the e2e tsconfig has no DOM types.
+  const controlHeightPx: unknown = await page.evaluate(
+    `parseFloat(getComputedStyle(document.querySelector('.theme-option')).minHeight)`,
+  );
+  expect(typeof controlHeightPx).toBe('number');
+  const stretchedButtons = page.locator('.theme-option, .mobile-tabs .tab-button');
+  const buttonCount = await stretchedButtons.count();
+  expect(buttonCount).toBe(8);
+  for (let index = 0; index < buttonCount; index += 1) {
+    const buttonBox = await readBox(stretchedButtons.nth(index));
+    expect(Math.abs(buttonBox.height - Number(controlHeightPx))).toBeLessThanOrEqual(
+      ALLOWED_OFFSET_PX,
+    );
+  }
 });
 
 test('the status pill stays at the right edge of the header at 1280px', async ({ page }) => {

@@ -212,8 +212,22 @@ pre {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* When the pill wraps onto its own row, it lines up with the rest of the header. */
-  .status-slot {
-    margin-left: 0;
+  /* The status pill, the Dark theme button and the last tab on the first tab row end at the
+     content's right edge. The theme control takes a full row, so the pill always wraps onto its
+     own row and its auto left margin pushes it right. */
+  .theme-control {
+    flex: 1 1 100%;
+  }
+
+  /* The label keeps its width at the left; the three options share the rest of the row. */
+  .theme-option {
+    flex: 1 1 auto;
+  }
+
+  /* Each tab grows to fill its wrapped row, so the last tab on every row ends at the right edge. */
+  .mobile-tabs > .mobile-tab,
+  .mobile-tabs > .tab-button,
+  .mobile-tab > .tab-button {
+    flex: 1 1 auto;
   }
 }
