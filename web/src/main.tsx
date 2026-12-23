@@ -6,6 +6,7 @@ import './styles/components.css';
 import './styles/app.css';
 // After app.css so trace rules win over the shared .stack layout at equal specificity.
 import './styles/trace.css';
+import './styles/state-map.css';
 
 const rootElement = document.getElementById('root');
 if (rootElement === null) {

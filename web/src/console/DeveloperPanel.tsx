@@ -1,14 +1,14 @@
 import type { ReactElement } from 'react';
+import { Disclosure } from '../components/Disclosure.js';
 import {
   formatLastInput,
   formatLastTransition,
-  RUN_UI_STATES,
   TRANSITION_TABLE,
   type AppliedTransition,
-  type RunUiState,
   type RunViewState,
   type TransitionRow,
 } from '../state/run-state.js';
+import { StateMap } from './StateMap.js';
 
 type DeveloperPanelProps = {
   view: RunViewState;
@@ -25,57 +25,11 @@ export function DeveloperPanel({ view }: DeveloperPanelProps): ReactElement {
         <dt>Last transition</dt>
         <dd>{formatLastTransition(view.lastTransition)}</dd>
       </dl>
-      <StateDiagram current={view.state} highlight={view.lastTransition} />
-      <TransitionTable highlight={view.lastTransition} />
+      <StateMap current={view.state} highlight={view.lastTransition} />
+      <Disclosure summary={`Transition table (${TRANSITION_TABLE.length} rows)`}>
+        <TransitionTable highlight={view.lastTransition} />
+      </Disclosure>
     </div>
-  );
-}
-
-function StateDiagram({
-  current,
-  highlight,
-}: {
-  current: RunUiState;
-  highlight: AppliedTransition | null;
-}): ReactElement {
-  return (
-    <div className="state-diagram" aria-label="State diagram">
-      {RUN_UI_STATES.map((state) => (
-        <div
-          key={state}
-          className={state === current ? 'state-node is-current' : 'state-node'}
-          aria-current={state === current ? 'true' : undefined}
-        >
-          <p className="state-name">{state}</p>
-          <EdgeList from={state} highlight={highlight} />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function EdgeList({
-  from,
-  highlight,
-}: {
-  from: RunUiState;
-  highlight: AppliedTransition | null;
-}): ReactElement {
-  const edges = TRANSITION_TABLE.filter((row) => row.from === from);
-  if (edges.length === 0) {
-    return <p className="muted">No outgoing moves</p>;
-  }
-  return (
-    <ul className="edge-list">
-      {edges.map((row) => (
-        <li
-          key={row.input}
-          className={isHighlighted(row, highlight) ? 'is-highlighted' : undefined}
-        >
-          {row.input} to {row.to}
-        </li>
-      ))}
-    </ul>
   );
 }
 

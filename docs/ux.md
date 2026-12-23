@@ -16,6 +16,8 @@ Change: the live model control in the Case card (section 3), the live banner, a 
 
 Change: light and dark themes, with a System, Light, Dark theme control in the header (sections 2, 10 and 11).
 
+Change: the Developer view shows one state map and keeps the transition table in a closed disclosure (section 7).
+
 ## Contents
 
 1. Principles
@@ -205,8 +207,8 @@ Trace (flat list, newest at the bottom, ordered by event id; one `<ol>`, no coll
 Developer view:
 
 - Current state, last input event, and last transition.
-- The transition table (from, input, to) with the last transition highlighted.
-- A state diagram drawn from the same table.
+- A state map drawn from the transition table, as one vertical flow at every width: idle, thinking, streaming, awaiting_approval, then a block labelled "From any running state" listing the shared exit inputs, then done, error and interrupted. Stay inputs sit as chips on each node. Each outgoing move is one line: event name, an arrow, and the target state. The current node has `aria-current="true"` and a visible "Current" marker. The last applied transition is highlighted; an ignored input highlights nothing.
+- The transition table (from, input, to) sits in a disclosure labelled "Transition table (N rows)", closed by default, with the last applied row highlighted.
 
 ## 8. Reload and resume
 
