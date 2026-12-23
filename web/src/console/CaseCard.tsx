@@ -4,7 +4,7 @@ import { Button } from '../components/Button.js';
 import { Select } from '../components/Select.js';
 import { formatDaysAgo } from '../state/days-ago.js';
 import type { RunUiState } from '../state/run-state.js';
-import { SCENARIO_HINT, SCENARIO_LOCKED, scenarioDescription } from './labels.js';
+import { SCENARIO_LOCKED, scenarioDescription } from './labels.js';
 
 type CaseCardProps = {
   scenarioId: string;
@@ -46,7 +46,7 @@ function ScenarioPicker(props: {
   onSelect: (scenarioId: string) => void;
 }): ReactElement {
   return (
-    <>
+    <div className="stack">
       <Select
         id="scenario-field"
         label="Scenario"
@@ -60,8 +60,7 @@ function ScenarioPicker(props: {
         {scenarioDescription(props.scenarioId)}
       </p>
       {props.isLocked ? <p>{SCENARIO_LOCKED}</p> : null}
-      <p className="muted">{SCENARIO_HINT}</p>
-    </>
+    </div>
   );
 }
 
@@ -73,11 +72,11 @@ function ChargeDetails({ scenarioId }: { scenarioId: string }): ReactElement | n
   return (
     <div className="stack">
       <p className="charge-line">
-        <span>Charge {charge.chargeId}</span>
         <span>{formatCents(charge.totalCents)}</span>
-        <span>{formatDaysAgo(charge.chargedAt)}</span>
+        <span>{`charge, ${formatDaysAgo(charge.chargedAt)}`}</span>
       </p>
       <blockquote>{charge.customerMessage}</blockquote>
+      <p className="charge-id muted">{`Charge ID: ${charge.chargeId}`}</p>
       {charge.chargeNote.length > 0 ? (
         <p className="charge-note">Charge note: {charge.chargeNote}</p>
       ) : null}

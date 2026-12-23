@@ -17,7 +17,10 @@ describe('Console', () => {
     render(<Console client={harness.client} />);
     expect(screen.getByText('Ready')).toBeInTheDocument();
     expect(screen.getByText('Choose a scenario and press Run.')).toBeInTheDocument();
-    expect(screen.getByText('12 days ago')).toBeInTheDocument();
+    expect(screen.getByText('$48.00')).toBeInTheDocument();
+    expect(screen.getByText('charge, 12 days ago')).toBeInTheDocument();
+    expect(screen.getByText('Charge ID: ch_1042')).toBeInTheDocument();
+    expect(screen.queryByText('Each scenario is a scripted case.')).not.toBeInTheDocument();
 
     await startRun(harness);
     act(() => {
@@ -204,6 +207,7 @@ describe('Approval card', () => {
     render(<Console client={harness.client} />);
     await reachApproval(harness, approvalRequest());
     expect(screen.getByRole('heading', { name: 'Approve refund?' })).toHaveFocus();
+    expect(screen.getByText('$48.00, 12 days ago, ID ch_1042')).toBeInTheDocument();
     expect(screen.getByText("Agent's reasoning (not verified)")).toBeInTheDocument();
 
     const approve = screen.getByRole('button', { name: 'Approve $48.00' });

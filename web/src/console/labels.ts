@@ -3,7 +3,6 @@ import type { RunUiState } from '../state/run-state.js';
 export const DEMO_BANNER = 'Demo mode: scripted agent. No AI service is called. No real refunds.';
 
 export const SCENARIO_LOCKED = 'Scenario locked while a run is active';
-export const SCENARIO_HINT = 'Each scenario is a scripted case.';
 export const IDLE_HINT = 'Choose a scenario and press Run.';
 export const WORKING_TEXT = 'Agent is working...';
 export const RECONNECTING_TEXT = 'Connection lost. Reconnecting...';

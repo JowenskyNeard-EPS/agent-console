@@ -27,10 +27,7 @@
   border-radius: var(--radius-sm);
   background: var(--surface-raised);
   color: var(--text);
-  transition:
-    border-color 150ms,
-    color 150ms,
-    background-color 150ms;
+  transition: border-color var(--duration-fast) var(--ease-out);
 }
 
 .state-map-node.is-current {
@@ -114,16 +111,21 @@
 
 .state-map-moves li {
   min-width: 0;
+  padding: var(--space-1) var(--space-2);
 }
 
 .state-map-move {
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-1);
   max-width: 100%;
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   color: var(--text);
+}
+
+.state-map-move > span {
   white-space: nowrap;
 }
 
@@ -141,10 +143,4 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
   background: var(--surface);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .state-map-node {
-    transition: none;
-  }
 }

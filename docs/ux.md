@@ -18,6 +18,8 @@ Change: light and dark themes, with a System, Light, Dark theme control in the h
 
 Change: the Developer view shows one state map and keeps the transition table in a closed disclosure (section 7).
 
+Change: the Case card drops the scenario hint, charge text is plain language, the live model sits in a closed disclosure, the select uses a drawn chevron, and motion is short and eased (sections 3, 9 and 11).
+
 ## Contents
 
 1. Principles
@@ -38,7 +40,7 @@ Change: the Developer view shows one state map and keeps the transition table in
 
 1. The run state is always visible and always announced.
 2. The agent proposes; the human decides. Agent text is labelled "Agent". Facts checked by code are labelled "Checked by policy".
-3. Nothing moves. Reserve space for streaming text, the approval card and status changes.
+3. Motion is short, eased, and never moves layout. It is off under `prefers-reduced-motion`. Reserve space for streaming text, the approval card and status changes.
 4. Every state works by keyboard.
 5. Plain words in the main view. Event names and JSON live in the Trace and Developer views.
 6. Every outcome says whether money moved. In this app it never does: all tools are mocked.
@@ -53,7 +55,7 @@ Desktop, 1024px and wider: two columns. Main column about two thirds, inspector 
 +---------------------------------------+----------------------+
 | CASE                                  | [Trace] [Developer]  |
 | Scenario [ Duplicate charge     v ]   |                      |
-| Charge ch_1042 | $48.00 | 12 days ago | 1  run_started       |
+| $48.00 charge, 12 days ago              | 1  run_started       |
 | "I was charged twice."                | 2  model_call        |
 | [ Run ]                               | 3  tool_call         |
 +---------------------------------------+ 4  tool_result       |
@@ -95,7 +97,7 @@ Shown in the idle state, above the Run button. A native select, keyboard friendl
 - Demo mode: pick from the five only. No free text, no custom charge ids.
 - The selection persists only in the page (not stored). A reload with `?run=<runId>` restores the run's scenario (section 8).
 
-Live model control: a small section with the h3 "Live model", under the start notices in the Case card.
+Live model control: under the start notices in the Case card, in a disclosure labelled "Live model (needs passcode)", closed by default. When the live window is open, the control is expanded and cannot be collapsed, so an open live window is never hidden. Inside, a small section with the h3 "Live model".
 
 - Closed: "Live model: closed.", a password field labelled "Live passcode" with the helper "Opens the live model for this browser only. It closes on its own.", and the button "Open live model" (disabled while the field is empty). Enter in the field submits. The field is cleared after every try.
 - Open: "Live model: open in this browser. Closes in 14m 32s." (counts down each second from the seconds the server reported), the helper "Runs you start now call a real AI model. Closing stops a live run.", and the button "Close live model".
@@ -145,7 +147,7 @@ Rules:
 Heading (h3, focus target): "Approve refund?" Content in a definition list:
 
 - Customer message
-- Charge: id, total, date
+- Charge: "$48.00, 12 days ago, ID ch_1042"
 - Checked by policy: the rule result in plain words, for example "Within 60 days. Refund allowed up to $48.00."
 - Proposed by agent: action and amount
 - Agent's reasoning, labelled "Agent's reasoning (not verified)"
@@ -233,8 +235,10 @@ Developer view:
 | Live run busy      | "A live run is already in progress. Try again when it finishes."                       |
 | Stream dropped     | "Connection lost. Reconnecting..." then resumes from the last event.                   |
 | Empty trace        | "No events yet. Start a run."                                                          |
-| Scenario hint      | "Each scenario is a scripted case."                                                    |
 | Scenario locked    | "Scenario locked while a run is active"                                                |
+| Case charge        | "$48.00 charge, 12 days ago" then the customer quote, then "Charge ID: ch_1042"        |
+| Approval charge    | "$48.00, 12 days ago, ID ch_1042"                                                      |
+| Live disclosure    | "Live model (needs passcode)"                                                          |
 | Unknown run        | "Run not found"                                                                        |
 | Unknown run button | "Choose a scenario"                                                                    |
 
@@ -244,7 +248,7 @@ Scenario titles and descriptions: section 3.
 
 ## 10. Keyboard and focus
 
-Tab order: skip link, theme control (System, Light, Dark), scenario picker, primary action, live passcode field and its button (or Close live model), run area (tool rows, approval card), inspector tabs, trace or developer content.
+Tab order: skip link, theme control (System, Light, Dark), scenario picker, primary action, live disclosure (then the live passcode field and its button, or Close live model, when the control is shown), run area (tool rows, approval card), inspector tabs, trace or developer content.
 
 - Focus moves as shown in the Focus column of section 4. Elements that receive programmatic focus use `tabindex="-1"` and a visible focus ring.
 - After Approve or Reject, focus goes to the summary row.
@@ -255,7 +259,13 @@ Tab order: skip link, theme control (System, Light, Dark), scenario picker, prim
 ## 11. Motion and loading
 
 - One polite live region for the whole app. No other aria-live regions.
+- Motion is short, eased, and never moves layout. Only opacity, transform and color may animate. Height, width, margin, top and left stay still.
+- New trace rows, run-area messages and tool rows that arrive after the page has rendered enter with a short fade and a 6px rise, plus a brief highlight that fades out. Rows present at first render, on reload, resume or replay do not animate. A run that ended while the page was closed shows its final state with no animation.
+- The approval card enters with a short fade and rise. It has no exit animation.
+- The status pill eases its background, border and text color when the state changes. Buttons, the select and text inputs ease hover, active and focus-ring colors.
+- Auto-scroll when pinned to the bottom, and "Jump to latest", scroll smoothly. Under `prefers-reduced-motion` they jump instantly.
 - Streaming text appends in place without animation. The spinner and any pulse stop under `prefers-reduced-motion`.
+- Under `prefers-reduced-motion: reduce`, the app uses no animations or transitions, including the state map, and scroll is instant.
 - Reserved space: the run area has a minimum height of 24rem, and the approval card sits in the same flow so its arrival does not shift the header, case card or primary slot.
 - Contrast meets WCAG AA in the light and dark themes: text 4.5:1, large text 3:1; focus rings, control borders and icons 3:1 against what they sit on. Every color in `tokens.css` has a light and a dark value.
 

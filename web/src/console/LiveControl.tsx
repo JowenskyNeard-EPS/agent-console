@@ -8,9 +8,11 @@ import {
 } from 'react';
 import { MAX_PASSCODE_LENGTH } from '@console/shared';
 import { Button } from '../components/Button.js';
+import { Disclosure } from '../components/Disclosure.js';
 import {
   LIVE_CLOSE_LABEL,
   LIVE_CLOSED_TEXT,
+  LIVE_DISCLOSURE_SUMMARY,
   LIVE_ENDED_TEXT,
   LIVE_HEADING,
   LIVE_OPEN_HELP,
@@ -34,10 +36,12 @@ type FocusRequest = { target: 'status' | 'error' | null; count: number };
 // the new status line or to the error instead, so a screen reader reads it.
 export function LiveControl({ live }: { live: LiveSession }): ReactElement {
   const [passcode, setPasscode] = useState('');
+  const [isDisclosureOpen, setIsDisclosureOpen] = useState(false);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const errorRef = useRef<HTMLParagraphElement>(null);
   const closeButtonFocus = useCloseButtonFocus(live.hasClosedOnItsOwn, statusRef);
   const [focusRequest, setFocusRequest] = useState<FocusRequest>({ target: null, count: 0 });
+  useKeepDisclosureOpen(live, setIsDisclosureOpen);
   useEffect(() => {
     if (focusRequest.target === 'status') {
       statusRef.current?.focus();
@@ -59,6 +63,67 @@ export function LiveControl({ live }: { live: LiveSession }): ReactElement {
     const isClosed = await live.closeLive();
     requestFocus(isClosed ? 'status' : 'error');
   };
+  const body = (
+    <LiveControlBody
+      live={live}
+      passcode={passcode}
+      statusRef={statusRef}
+      errorRef={errorRef}
+      closeButtonFocus={closeButtonFocus}
+      onChange={setPasscode}
+      onSubmit={submitPasscode}
+      onClose={closeLive}
+    />
+  );
+  // An open live window stays expanded and cannot be folded away.
+  if (live.isOpen) {
+    return body;
+  }
+  return (
+    <Disclosure
+      summary={LIVE_DISCLOSURE_SUMMARY}
+      isOpen={isDisclosureOpen}
+      onOpenChange={setIsDisclosureOpen}
+    >
+      {body}
+    </Disclosure>
+  );
+}
+
+function useKeepDisclosureOpen(
+  live: LiveSession,
+  setIsDisclosureOpen: (isOpen: boolean) => void,
+): void {
+  const wasOpen = useRef(live.isOpen);
+  useEffect(() => {
+    if (live.isOpen || live.hasClosedOnItsOwn || (wasOpen.current && !live.isOpen)) {
+      setIsDisclosureOpen(true);
+    }
+    wasOpen.current = live.isOpen;
+  }, [live.isOpen, live.hasClosedOnItsOwn, setIsDisclosureOpen]);
+}
+
+type LiveControlBodyProps = {
+  live: LiveSession;
+  passcode: string;
+  statusRef: RefObject<HTMLParagraphElement | null>;
+  errorRef: RefObject<HTMLParagraphElement | null>;
+  closeButtonFocus: (hasFocus: boolean) => void;
+  onChange: (passcode: string) => void;
+  onSubmit: () => Promise<void>;
+  onClose: () => Promise<void>;
+};
+
+function LiveControlBody({
+  live,
+  passcode,
+  statusRef,
+  errorRef,
+  closeButtonFocus,
+  onChange,
+  onSubmit,
+  onClose,
+}: LiveControlBodyProps): ReactElement {
   return (
     <section className="live-control stack" aria-labelledby={HEADING_ID}>
       <h3 id={HEADING_ID}>{LIVE_HEADING}</h3>
@@ -66,7 +131,7 @@ export function LiveControl({ live }: { live: LiveSession }): ReactElement {
         <OpenView
           live={live}
           statusRef={statusRef}
-          onClose={closeLive}
+          onClose={onClose}
           onCloseFocus={closeButtonFocus}
         />
       ) : (
@@ -75,8 +140,8 @@ export function LiveControl({ live }: { live: LiveSession }): ReactElement {
           passcode={passcode}
           statusRef={statusRef}
           errorRef={errorRef}
-          onChange={setPasscode}
-          onSubmit={submitPasscode}
+          onChange={onChange}
+          onSubmit={onSubmit}
         />
       )}
       {live.isOpen ? <LiveError live={live} errorRef={errorRef} /> : null}

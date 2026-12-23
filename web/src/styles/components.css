@@ -6,6 +6,23 @@
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   padding: 0 var(--space-3);
+  transition:
+    background-color 120ms var(--ease-out),
+    border-color 120ms var(--ease-out),
+    color 120ms var(--ease-out),
+    outline-color 120ms var(--ease-out);
+}
+
+.button:hover:not(:disabled),
+.tab-button:hover,
+.disclosure-button:hover {
+  border-color: var(--accent);
+}
+
+.button:active:not(:disabled),
+.tab-button:active,
+.disclosure-button:active {
+  border-color: var(--text);
 }
 
 .button--primary {
@@ -60,6 +77,10 @@
   border-radius: var(--radius-lg);
   background: var(--surface-raised);
   font-size: var(--text-sm);
+  transition:
+    background-color 200ms var(--ease-out),
+    border-color 200ms var(--ease-out),
+    color 200ms var(--ease-out);
 }
 
 .status-pill--done {
@@ -106,7 +127,13 @@
   gap: var(--space-2);
 }
 
-.select-field select {
+.select-wrap {
+  position: relative;
+  color: var(--text);
+}
+
+.select-wrap select {
+  appearance: none;
   min-height: var(--control-height);
   width: 100%;
   max-width: 100%;
@@ -114,7 +141,42 @@
   background: var(--surface-raised);
   border: 1px solid var(--border-control);
   border-radius: var(--radius-sm);
-  padding: 0 var(--space-2);
+  padding: 0 calc(var(--space-3) + var(--space-4)) 0 var(--space-2);
+  transition:
+    background-color 120ms var(--ease-out),
+    border-color 120ms var(--ease-out),
+    color 120ms var(--ease-out),
+    outline-color 120ms var(--ease-out);
+}
+
+.select-wrap select:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.select-wrap select:active:not(:disabled) {
+  border-color: var(--text);
+}
+
+.select-wrap::after {
+  content: '';
+  position: absolute;
+  right: var(--space-3);
+  top: 50%;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+
+.select-wrap:has(select:disabled) {
+  color: var(--text-disabled);
+}
+
+.select-wrap select:disabled {
+  color: var(--text-disabled);
+  background: var(--disabled-fill);
 }
 
 .notice {
@@ -202,113 +264,4 @@ dd {
   to {
     transform: rotate(360deg);
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation: none;
-  }
-}
-
-.approval-card {
-  border: 1px solid var(--warning);
-  border-radius: var(--radius-md);
-  padding: var(--space-4);
-  background: var(--surface-raised);
-}
-
-.approval-card h3 {
-  margin: 0;
-  font-size: var(--text-lg);
-}
-
-.approval-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.approval-panel {
-  border-top: 1px solid var(--border);
-  padding-top: var(--space-3);
-}
-
-.text-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.text-field input {
-  min-height: var(--control-height);
-  width: 100%;
-  max-width: 20rem;
-  font: inherit;
-  color: var(--text);
-  background: var(--surface-raised);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-sm);
-  padding: 0 var(--space-2);
-}
-
-.approval-error {
-  margin: 0;
-  color: var(--danger);
-}
-
-.decision-summary {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-left: 2px solid var(--accent);
-}
-
-.live-control {
-  border-top: 1px solid var(--border);
-  padding-top: var(--space-3);
-}
-
-.live-control h3 {
-  margin: 0;
-  font-size: var(--text-md);
-}
-
-.live-control p {
-  margin: 0;
-}
-
-/* Theme control: the pressed option shows a check mark, so the state never rests on color. */
-.theme-control {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.theme-control-label {
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-}
-
-.theme-option {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.theme-option[aria-pressed='true'] {
-  border-color: var(--accent);
-}
-
-/* Every option keeps room for the mark, so choosing one never changes the header's width. */
-.theme-option[aria-pressed='false'] .theme-check {
-  visibility: hidden;
-}
-
-.theme-check {
-  width: 1rem;
-  height: 1rem;
-  flex: 0 0 auto;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
 }

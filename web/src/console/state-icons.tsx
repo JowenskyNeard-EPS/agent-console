@@ -9,7 +9,7 @@ export function StateIcon({ state }: StateIconProps): ReactElement {
   return (
     <svg
       className="state-icon"
-      viewBox="0 0 24 24"
+      viewBox="3 3 18 18"
       width="20"
       height="20"
       aria-hidden="true"

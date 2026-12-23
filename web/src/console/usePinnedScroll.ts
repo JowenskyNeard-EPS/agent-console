@@ -46,5 +46,15 @@ function scrollToEnd(element: HTMLElement | null): void {
   if (element === null || typeof element.scrollIntoView !== 'function') {
     return;
   }
-  element.scrollIntoView({ block: 'nearest' });
+  element.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
+}
+
+function scrollBehavior(): ScrollBehavior {
+  if (typeof window.matchMedia !== 'function') {
+    return 'auto';
+  }
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    return 'auto';
+  }
+  return 'smooth';
 }

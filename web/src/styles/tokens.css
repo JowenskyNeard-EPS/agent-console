@@ -52,6 +52,11 @@
   --radius-lg: 0.75rem;
 
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 150ms;
+  --duration-base: 240ms;
+  --duration-highlight: 1200ms;
 }
 
 /* Dark theme, chosen by the system (no data-theme attribute). Keep it identical to the

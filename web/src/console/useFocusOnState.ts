@@ -27,7 +27,16 @@ export function useFocusOnState(
       return;
     }
     const target = focusTarget({ prior, state, isNarrow, mobileTab }, refs);
-    target?.focus();
+    if (target === null) {
+      return;
+    }
+    // Keep the approval card in view; focusing the heading would otherwise scroll it
+    // and leave the decision buttons out of sight.
+    if (target === refs.approvalRef.current) {
+      target.focus({ preventScroll: true });
+      return;
+    }
+    target.focus();
   }, [state, isNarrow, mobileTab, refs]);
 }
 

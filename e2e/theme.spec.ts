@@ -12,6 +12,22 @@ async function expectColorScheme(page: Page, colorScheme: 'light' | 'dark'): Pro
   await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme);
 }
 
+// The approval card fades in. Axe must scan it after that fade, when contrast is the settled colors.
+async function waitForApprovalCardPaint(page: Page): Promise<void> {
+  await expect
+    .poll(async () => {
+      // A string expression, because the e2e tsconfig has no DOM types.
+      return page.evaluate(`(() => {
+        const card = document.querySelector('.approval-card');
+        if (card === null) {
+          return null;
+        }
+        return getComputedStyle(card).opacity;
+      })()`);
+    })
+    .toBe('1');
+}
+
 // Idle, then a run waiting for a decision, which shows the most colors at once. Stop frees it.
 async function scanIdleAndApproval(page: Page): Promise<void> {
   await page.goto('/');
@@ -19,6 +35,7 @@ async function scanIdleAndApproval(page: Page): Promise<void> {
   await expectNoViolations(page);
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Approve refund?' })).toBeVisible();
+  await waitForApprovalCardPaint(page);
   await expectNoViolations(page);
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(page.getByText('Stopped', { exact: true })).toBeVisible();
