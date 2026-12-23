@@ -234,8 +234,12 @@
   cursor: pointer;
 }
 
+/* The outline keeps the active option visible in dark, where --surface is close to the list's own
+   surface, and in forced-colors mode, where backgrounds are dropped. */
 .select-option[data-active='true'] {
   background: var(--surface);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 
 .select-option[aria-selected='true'] {

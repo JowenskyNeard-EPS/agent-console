@@ -31,6 +31,20 @@ async function openAndWaitForPopup(page: Page): Promise<void> {
     .toBe('1');
 }
 
+async function activeOptionOutlineWidthPx(page: Page): Promise<number> {
+  // A string expression, because the e2e tsconfig has no DOM types.
+  const outlineWidth: unknown = await page.evaluate(`(() => {
+    const option = document.querySelector('[role="option"][data-active="true"]');
+    if (option === null) {
+      return '0px';
+    }
+    // Some engines report a default width even with no outline, so a missing style counts as 0.
+    const style = getComputedStyle(option);
+    return style.outlineStyle === 'none' ? '0px' : style.outlineWidth;
+  })()`);
+  return Number.parseFloat(String(outlineWidth));
+}
+
 async function storeThemeBeforeLoad(page: Page, choice: 'light' | 'dark'): Promise<void> {
   await page.addInitScript({
     content: `window.localStorage.setItem('${THEME_STORAGE_KEY}', '${choice}');`,
@@ -53,7 +67,16 @@ for (const viewport of VIEWPORTS) {
     }
     expect(Math.abs(listBox.width - fieldBox.width)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(listBox.x - fieldBox.x)).toBeLessThanOrEqual(0.5);
-    expect(listBox.y).toBeGreaterThan(fieldBox.y + fieldBox.height);
+    // The list may open below or above the field, depending on room in the viewport. Either way
+    // it sits right next to the field, a small gap away, and never overlaps it.
+    const fieldBottomPx = fieldBox.y + fieldBox.height;
+    const listBottomPx = listBox.y + listBox.height;
+    const isDirectlyBelow = listBox.y >= fieldBottomPx && listBox.y - fieldBottomPx <= 6;
+    const isDirectlyAbove = listBottomPx <= fieldBox.y && fieldBox.y - listBottomPx <= 6;
+    expect(isDirectlyBelow || isDirectlyAbove).toBe(true);
+    if (viewport.width === 1280) {
+      expect(isDirectlyBelow).toBe(true);
+    }
   });
 
   for (const theme of ['dark', 'light'] as const) {
@@ -81,6 +104,7 @@ test('the keyboard opens, moves, picks with Enter and Space, and Escape keeps fo
     'data-active',
     'true',
   );
+  expect(await activeOptionOutlineWidthPx(page)).toBeGreaterThan(0);
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(field).toHaveAttribute('aria-expanded', 'false');
