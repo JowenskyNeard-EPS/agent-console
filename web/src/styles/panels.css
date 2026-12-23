@@ -90,25 +90,31 @@
   font-size: var(--text-sm);
 }
 
+/* Equal side padding centers the label, and the mark sits inside the left padding, so every
+   option keeps the same width and choosing one never changes the header's width. */
 .theme-option {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  justify-content: center;
+  padding-inline: var(--space-6);
 }
 
 .theme-option[aria-pressed='true'] {
   border-color: var(--accent);
 }
 
-/* Every option keeps room for the mark, so choosing one never changes the header's width. */
 .theme-option[aria-pressed='false'] .theme-check {
   visibility: hidden;
 }
 
 .theme-check {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--space-1);
   width: 1rem;
   height: 1rem;
-  flex: 0 0 auto;
+  margin-block: auto;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;

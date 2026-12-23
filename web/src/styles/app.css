@@ -157,9 +157,14 @@ blockquote {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  padding: 0 var(--space-4);
 }
 
+/* Room above keeps the tab buttons off the header's bottom border on narrow screens. */
+.mobile-tabs {
+  padding: var(--space-3) var(--space-4) var(--space-1);
+}
+
+/* No padding: the column's top padding sets the space above, the stack gap the space below. */
 .inspector-tabs {
   padding: 0;
 }

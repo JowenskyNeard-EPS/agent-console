@@ -79,7 +79,7 @@ On mobile, while the state is awaiting_approval and the user is on another tab, 
 
 Landmarks: header (banner), main (headings "Case" and "Run" as h2), aside (complementary, "Inspector" with tabs Trace and Developer). Below 1024px the Run, Trace and Developer tabs sit in a nav landmark labelled "Sections". One h1: "Agent Console".
 
-Theme control: in the header, between the banner and the status pill. A group labelled "Theme" with three toggle buttons (aria-pressed): "System", "Light" and "Dark". Dark is the default: with nothing stored the page is dark, even when the device is set to light, and Dark is the pressed button on a first visit. System follows the device's light or dark setting, and Light and Dark override it. The pressed button shows a check mark, so its state never rests on color; every button keeps room for the mark, so a choice never changes the header's width. The choice, System included, is kept in this browser (localStorage) and applied before the first paint, so the page never shows the wrong theme first. If storage is blocked, the page starts dark and a choice lasts until the page reloads. Changing the theme is not announced and does not move focus.
+Theme control: in the header, between the banner and the status pill. A group labelled "Theme" with three toggle buttons (aria-pressed): "System", "Light" and "Dark". Dark is the default: with nothing stored the page is dark, even when the device is set to light, and Dark is the pressed button on a first visit. System follows the device's light or dark setting, and Light and Dark override it. The pressed button shows a check mark, so its state never rests on color; every button has the same side padding and the mark sits inside the left padding, so the label stays centered and a choice never changes the header's width. The choice, System included, is kept in this browser (localStorage) and applied before the first paint, so the page never shows the wrong theme first. If storage is blocked, the page starts dark and a choice lasts until the page reloads. Changing the theme is not announced and does not move focus.
 
 On desktop the Developer tab is selected by default; the Trace tab is one click away. On mobile the tabs are Run, Trace, Developer, in that order. The sketch above shows the Trace tab as an example.
 
@@ -281,6 +281,8 @@ Vendor only what this spec uses. Map the names below to the design system's real
 - Shadows: shadow-card, shadow-raised.
 - Scale: spacing, type sizes, radius.
 - Components: Button (primary, secondary, danger), Badge or status pill, Card, Text field (number and text), Select, Notice (info, warning, error), Disclosure.
+
+Spacing: the scale is the portfolio's 8pt scale, with the same names and pixel values (`--space-1` 4px, `-2` 8px, `-3` 12px, `-4` 16px, `-6` 24px, `-8` 32px, `-12` 48px, `-16` 64px, `-24` 96px, `-32` 128px). Padding, margin, gap and inset use only these tokens, never px, rem or em literals. `web/src/styles/no-literal-spacing.test.ts` enforces it and lists each allowed exception with its reason. Below 1024px the Run, Trace and Developer tab row has 12px above it and 4px below it, so the tabs never touch the header's border.
 
 ## 13. Not in M1
 
