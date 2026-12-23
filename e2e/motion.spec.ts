@@ -62,12 +62,11 @@ async function agentRowAnimationName(page: Page): Promise<unknown> {
     if (runLog === null) {
       return null;
     }
-    const paragraphs = runLog.querySelectorAll('p');
-    for (const paragraph of paragraphs) {
-      if (paragraph.textContent !== null && paragraph.textContent.startsWith('Agent')) {
-        return getComputedStyle(paragraph).animationName;
-      }
+    // The Agent label, like agentMessageRow, so the "Agent is working..." row is never read.
+    const agentLabel = runLog.querySelector('p > .agent-label');
+    if (agentLabel === null || agentLabel.parentElement === null) {
+      return null;
     }
-    return null;
+    return getComputedStyle(agentLabel.parentElement).animationName;
   })()`);
 }
