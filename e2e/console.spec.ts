@@ -1,10 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { chooseScenario } from './scenario-picker.js';
 
 test('outside_window finishes, survives reload, and has a trace', async ({ page }) => {
   await page.goto('/');
   await expectNoViolations(page);
-  await page.getByLabel('Scenario').selectOption('outside_window');
+  await chooseScenario(page, 'Outside the 60-day window (no action)');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByText('Done', { exact: true })).toBeVisible();
   await expect(page.getByRole('main').getByText('No action taken.', { exact: true })).toBeVisible();
@@ -112,7 +113,7 @@ test('duplicate_charge approves the proposed refund', async ({ page }) => {
 
 test('over_limit refuses the proposed amount and accepts an edited one', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Scenario').selectOption('over_limit');
+  await chooseScenario(page, 'Agent proposes more than the policy allows');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Approve refund?' })).toBeVisible();
 

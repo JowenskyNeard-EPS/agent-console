@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { chooseScenario } from './scenario-picker.js';
 
 test('a row that arrives after load animates, and rows present at load do not', async ({
   page,
@@ -14,7 +15,7 @@ test('a row that arrives after load animates, and rows present at load do not', 
 
 test('rows present after reloading a finished run do not animate', async ({ page }) => {
   await page.goto('/');
-  await page.getByLabel('Scenario').selectOption('outside_window');
+  await chooseScenario(page, 'Outside the 60-day window (no action)');
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByText('Done', { exact: true })).toBeVisible();
   await page.reload();

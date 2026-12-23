@@ -58,7 +58,8 @@
   .decision-badge,
   .disclosure-button,
   .status-pill,
-  .select-wrap select,
+  .select-trigger,
+  .select-popup,
   .text-field input,
   .state-map-node {
     transition: none;

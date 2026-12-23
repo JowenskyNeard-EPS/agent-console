@@ -24,6 +24,8 @@ Change: the page is dark by default, even on a light device; System follows the 
 
 Change: colors follow the Storybook palette, near-black and warm neutrals with lime only for the primary action, focus and selected states; status colors keep their own hues and icons (section 12).
 
+Change: the scenario picker is a custom select-only combobox whose popup is always as wide as the field, with full keyboard support (sections 3, 10 and 11).
+
 ## Contents
 
 1. Principles
@@ -85,7 +87,13 @@ On desktop the Developer tab is selected by default; the Trace tab is one click 
 
 ## 3. Scenario picker
 
-Shown in the idle state, above the Run button. A native select, keyboard friendly. It lists the five scenarios by plain-language title. A one-line description sits under the selected scenario.
+Shown in the idle state, above the Run button. A custom select-only combobox (the WAI-ARIA pattern, `web/src/components/Select.tsx`): a button labelled "Scenario" that shows the selected title and a chevron, and a popup list of the five scenarios by plain-language title. A one-line description sits under the selected scenario.
+
+- The popup opens directly under the field, a small gap below it, and is always exactly as wide as the field (its left and right edges are pinned to the field's wrapper; nothing is measured). It scrolls past about 16rem. When there is not enough room below in the viewport and more above, it opens upward.
+- Look: hairline control border, raised surface, small radius. Each option is at least the control height, and long titles wrap rather than truncate. The selected option shows a check mark and semibold text, never color alone. The active option (hover or keyboard) gets the page surface behind it. Lime is used only for the focus ring.
+- It opens and closes with a short opacity fade, and none under `prefers-reduced-motion`.
+- A click or tap on the field opens or closes the list. Clicking an option chooses it, closes the list and returns focus to the field. A click or tap outside closes it without a change. Keys are in section 10.
+- Disabled while a run is active: the field looks disabled and the list cannot open.
 
 | Id               | Title                                      | Description                                     |
 | ---------------- | ------------------------------------------ | ----------------------------------------------- |
@@ -258,6 +266,7 @@ Tab order: skip link, theme control (System, Light, Dark), scenario picker, prim
 - After Approve or Reject, focus goes to the summary row.
 - After Stop, focus goes to Retry. After Retry or Run again, focus goes to Stop.
 - Escape closes the Edit and Reject fields and returns focus to their button.
+- Scenario field: DOM focus stays on the field while the list is open; the active option is announced through `aria-activedescendant`. Closed, Enter, Space, ArrowDown or ArrowUp open the list with the selected option active, Home and End open it on the first or last option, and typing letters opens it on the first title that starts with them. Open, ArrowUp and ArrowDown move (stopping at the ends), Home and End jump, typing letters jumps to a matching title, Enter or Space chooses and closes, Escape closes and keeps focus on the field, and Tab closes and moves on. Neither Escape nor Tab changes the selection.
 - Focus is always visible. Targets are at least 44px tall on touch layouts.
 
 ## 11. Motion and loading
@@ -266,7 +275,7 @@ Tab order: skip link, theme control (System, Light, Dark), scenario picker, prim
 - Motion is short, eased, and never moves layout. Only opacity, transform and color may animate. Height, width, margin, top and left stay still.
 - New trace rows, run-area messages and tool rows that arrive after the page has rendered enter with a short fade and a 6px rise, plus a brief highlight that fades out. Rows present at first render, on reload, resume or replay do not animate. A run that ended while the page was closed shows its final state with no animation.
 - The approval card enters with a short fade and rise. It has no exit animation.
-- The status pill eases its background, border and text color when the state changes. Buttons, the select and text inputs ease hover, active and focus-ring colors.
+- The status pill eases its background, border and text color when the state changes. Buttons, the scenario field and text inputs ease hover, active and focus-ring colors.
 - Auto-scroll when pinned to the bottom, and "Jump to latest", scroll smoothly. Under `prefers-reduced-motion` they jump instantly.
 - Streaming text appends in place without animation. The spinner and any pulse stop under `prefers-reduced-motion`.
 - Under `prefers-reduced-motion: reduce`, the app uses no animations or transitions, including the state map, and scroll is instant.
