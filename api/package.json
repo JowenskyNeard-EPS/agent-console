@@ -8,7 +8,8 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc -b",
     "start": "node dist/server.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "eval": "tsx src/evals/run-evals.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
