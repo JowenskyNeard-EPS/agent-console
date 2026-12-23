@@ -26,6 +26,7 @@ export {
   type Charge,
 } from './charges.js';
 export {
+  REFUND_WINDOW_DAYS,
   RefundPolicyInputSchema,
   checkRefundPolicy,
   type RefundPolicyInput,

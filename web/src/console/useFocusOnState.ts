@@ -1,7 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import type { RunUiState } from '../state/run-state.js';
-
-export type MobileTab = 'run' | 'trace' | 'developer';
+import type { MobileTab } from './tabs.js';
 
 type FocusRefs = {
   primaryRef: RefObject<HTMLButtonElement | null>;

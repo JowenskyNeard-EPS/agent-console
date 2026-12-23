@@ -57,6 +57,9 @@
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
 
+  /* The bottom line inside a selected tab (2px). */
+  --line-selected: 0.125rem;
+
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);

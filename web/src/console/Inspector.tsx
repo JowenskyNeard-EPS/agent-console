@@ -2,9 +2,11 @@ import type { ReactElement } from 'react';
 import type { RunViewState } from '../state/run-state.js';
 import type { TraceRowView } from '../state/trace-rows.js';
 import { DeveloperPanel } from './DeveloperPanel.js';
+import { RulesPanel } from './RulesPanel.js';
+import { TabButton } from './TabButton.js';
+import { INSPECTOR_TABS, type InspectorTab } from './tabs.js';
 import { TracePanel } from './TracePanel.js';
-
-type InspectorTab = 'trace' | 'developer';
+import { TransitionsPanel } from './TransitionsPanel.js';
 
 type InspectorProps = {
   hidden: boolean;
@@ -27,17 +29,17 @@ export function Inspector({
     <aside aria-label="Inspector" hidden={hidden}>
       <div className="stack">
         {showTabs ? <InspectorTabs tab={tab} onTab={onTab} /> : null}
-        <div role="tabpanel" id="trace-panel" aria-labelledby="trace-tab" hidden={tab !== 'trace'}>
-          <TracePanel rows={traceRows} />
-        </div>
-        <div
-          role="tabpanel"
-          id="developer-panel"
-          aria-labelledby="developer-tab"
-          hidden={tab !== 'developer'}
-        >
-          <DeveloperPanel view={view} />
-        </div>
+        {INSPECTOR_TABS.map((inspectorTab) => (
+          <div
+            key={inspectorTab.name}
+            role="tabpanel"
+            id={inspectorTab.panelId}
+            aria-labelledby={inspectorTab.tabId}
+            hidden={tab !== inspectorTab.name}
+          >
+            <InspectorPanel tab={inspectorTab.name} traceRows={traceRows} view={view} />
+          </div>
+        ))}
       </div>
     </aside>
   );
@@ -52,32 +54,36 @@ function InspectorTabs({
 }): ReactElement {
   return (
     <div className="inspector-tabs" role="tablist" aria-label="Inspector">
-      <button
-        type="button"
-        className="tab-button"
-        role="tab"
-        id="trace-tab"
-        aria-controls="trace-panel"
-        aria-selected={tab === 'trace'}
-        onClick={() => {
-          onTab('trace');
-        }}
-      >
-        Trace
-      </button>
-      <button
-        type="button"
-        className="tab-button"
-        role="tab"
-        id="developer-tab"
-        aria-controls="developer-panel"
-        aria-selected={tab === 'developer'}
-        onClick={() => {
-          onTab('developer');
-        }}
-      >
-        Developer
-      </button>
+      {INSPECTOR_TABS.map((inspectorTab) => (
+        <TabButton
+          key={inspectorTab.name}
+          tab={inspectorTab}
+          tabs={INSPECTOR_TABS}
+          selectedName={tab}
+          onSelect={onTab}
+        />
+      ))}
     </div>
   );
+}
+
+function InspectorPanel({
+  tab,
+  traceRows,
+  view,
+}: {
+  tab: InspectorTab;
+  traceRows: TraceRowView[];
+  view: RunViewState;
+}): ReactElement {
+  if (tab === 'trace') {
+    return <TracePanel rows={traceRows} />;
+  }
+  if (tab === 'developer') {
+    return <DeveloperPanel view={view} />;
+  }
+  if (tab === 'transitions') {
+    return <TransitionsPanel highlight={view.lastTransition} />;
+  }
+  return <RulesPanel />;
 }

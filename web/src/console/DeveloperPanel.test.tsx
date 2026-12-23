@@ -1,18 +1,16 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { reduceRun } from '../state/run-state.js';
 import { storedEvent } from '../state/sample-events.js';
 import { DeveloperPanel } from './DeveloperPanel.js';
 
 describe('DeveloperPanel', () => {
-  it('shows the state map and keeps the transition table closed by default', () => {
+  it('shows the state readout and the state map, and no transition table', () => {
     render(<DeveloperPanel view={reduceRun([])} />);
 
     expect(screen.getByLabelText('State map')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Transition table (25 rows)' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
+    expect(screen.getByText('Current state')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Transition table/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('table', { name: 'Transition table' })).not.toBeInTheDocument();
     const currentNode = screen.getByLabelText('State map').querySelector('[aria-current="true"]');
     expect(currentNode).not.toBeNull();
@@ -26,16 +24,6 @@ describe('DeveloperPanel', () => {
     expect(screen.getByRole('group', { name: 'State map' })).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Moves from thinking' })).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Moves from any running state' })).toBeInTheDocument();
-  });
-
-  it('makes the transition table scroll area focusable with an accessible name', () => {
-    render(<DeveloperPanel view={reduceRun([])} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Transition table (25 rows)' }));
-
-    const scrollArea = screen.getByRole('region', { name: 'Transition table scroll area' });
-    expect(scrollArea).toHaveAttribute('tabindex', '0');
-    expect(scrollArea).toHaveAccessibleName('Transition table scroll area');
-    expect(screen.getByRole('table', { name: 'Transition table' })).toBeInTheDocument();
   });
 
   it('marks the current node and highlights the last applied transition', () => {

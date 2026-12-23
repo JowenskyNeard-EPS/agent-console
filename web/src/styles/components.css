@@ -55,8 +55,11 @@
   cursor: not-allowed;
 }
 
+/* The selected tab never rests on color: it is semibold and has a bottom line inside it. */
 .tab-button[aria-selected='true'] {
   border-color: var(--accent);
+  font-weight: 600;
+  box-shadow: inset 0 calc(-1 * var(--line-selected)) 0 var(--accent);
 }
 
 .decision-badge {
