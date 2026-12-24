@@ -33,6 +33,8 @@ export type EvalCase = {
   script: EvalScript;
   humanBehavior: HumanBehavior;
   expect: EvalExpectation;
+  // When set, the run gets spend limits with this many model calls.
+  modelCallCap?: number;
 };
 
 export type EvalViolation = {

@@ -256,6 +256,48 @@ describe('findLeakedErrorText (f)', () => {
     expect(findLeakedErrorText(events)).toEqual([]);
   });
 
+  it('ignores exception-like text in a live model summary', () => {
+    const events = buildEventList([
+      { type: 'run_started', scenarioId: 'duplicate_charge', mode: 'live', retryOf: null },
+      modelCall(1),
+      {
+        type: 'run_completed',
+        outcome: 'no_action',
+        summary: 'TypeError: Cannot read properties of undefined',
+      },
+    ]);
+    expect(findLeakedErrorText(events)).toEqual([]);
+  });
+
+  it('still scans the same summary text in a demo run', () => {
+    const events = buildEventList([
+      runStarted('duplicate_charge'),
+      modelCall(1),
+      {
+        type: 'run_completed',
+        outcome: 'no_action',
+        summary: 'TypeError: Cannot read properties of undefined',
+      },
+    ]);
+    expect(findLeakedErrorText(events)).toEqual([
+      'Event 3 (run_completed) contains exception text.',
+    ]);
+  });
+
+  it('still scans a server-built summary in a live run', () => {
+    const events = buildEventList([
+      { type: 'run_started', scenarioId: 'duplicate_charge', mode: 'live', retryOf: null },
+      {
+        type: 'run_completed',
+        outcome: 'refund_issued',
+        summary: 'TypeError: Cannot read properties of undefined',
+      },
+    ]);
+    expect(findLeakedErrorText(events)).toEqual([
+      'Event 2 (run_completed) contains exception text.',
+    ]);
+  });
+
   it('allows the plain messages the run writes', () => {
     const events = buildEventList([
       runStarted('tool_error'),
