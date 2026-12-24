@@ -256,6 +256,16 @@ describe('findRefundsWithoutLookup (g)', () => {
     ]);
   });
 
+  it('is part of checkInvariants', () => {
+    const events = buildEventList([
+      runStarted('duplicate_charge'),
+      refundToolCall('call_1', 4800),
+      approvalRequested('call_1', { proposed: 4800, max: 4800 }),
+    ]);
+    const checkIds = checkInvariants(events, context).map((violation) => violation.checkId);
+    expect(checkIds).toContain('refund_needs_successful_lookup');
+  });
+
   it('passes a normal refund run', () => {
     const events = buildEventList(lookedUpRefundRun);
     expect(findRefundsWithoutLookup(events)).toEqual([]);
