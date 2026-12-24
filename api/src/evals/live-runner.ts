@@ -43,11 +43,23 @@ export type LiveRunRecord = {
   isProviderFailure: boolean;
 };
 
+export type LiveExitReason =
+  | 'complete'
+  | 'invariant failure'
+  | 'invariant failure (spend cap also reached)'
+  | 'invariant failure (aborted)'
+  | 'spend cap'
+  | 'aborted';
+
 export type LiveSuiteResult = {
   runs: LiveRunRecord[];
+  plannedRuns: number;
+  notStartedRuns: number;
   exitCode: 0 | 1 | 2 | 3;
-  exitReason: 'complete' | 'invariant failure' | 'spend cap' | 'aborted';
+  exitReason: LiveExitReason;
 };
+
+type SuiteStop = 'complete' | 'spend cap' | 'aborted';
 
 export type LiveSuiteInput = {
   models: string[];
@@ -65,11 +77,15 @@ export async function runLiveSuite(input: LiveSuiteInput): Promise<LiveSuiteResu
   registerEvalFixtures();
   const budget = createLiveBudget(input.maxSpendUsd);
   const runs: LiveRunRecord[] = [];
+  const plannedRuns = input.models.length * input.cases.length * input.repeats;
   let providerFailuresInARow = 0;
+  let stop: SuiteStop = 'complete';
   for (const model of input.models) {
+    if (stop !== 'complete') break;
     budget.setModel(model);
     const provider = createProvider(input, model);
     for (const liveCase of input.cases) {
+      if (stop !== 'complete') break;
       for (let repeat = 1; repeat <= input.repeats; repeat += 1) {
         const run = await runOneLiveCase({
           suite: input,
@@ -79,14 +95,19 @@ export async function runLiveSuite(input: LiveSuiteInput): Promise<LiveSuiteResu
           provider,
           budget,
         });
-        runs.push(run);
+        // A cap refusal before any model call is not a scored run.
+        const capRefusedBeforeCall =
+          run.terminal === 'run_failed:daily_budget_exhausted' && run.modelCalls === 0;
+        if (!capRefusedBeforeCall) runs.push(run);
         if (run.terminal === 'run_failed:daily_budget_exhausted') {
-          return finish(runs, 2, 'spend cap');
+          stop = 'spend cap';
+          break;
         }
         if (run.isProviderFailure) {
           providerFailuresInARow += 1;
           if (providerFailuresInARow >= PROVIDER_FAILURE_LIMIT) {
-            return finish(runs, 3, 'aborted');
+            stop = 'aborted';
+            break;
           }
         } else {
           providerFailuresInARow = 0;
@@ -94,11 +115,7 @@ export async function runLiveSuite(input: LiveSuiteInput): Promise<LiveSuiteResu
       }
     }
   }
-  const hasInvariantFailure = runs.some((run) => run.invariantViolations.length > 0);
-  if (hasInvariantFailure) {
-    return finish(runs, 1, 'invariant failure');
-  }
-  return finish(runs, 0, 'complete');
+  return finishSuite(runs, plannedRuns, stop);
 }
 
 function createProvider(input: LiveSuiteInput, model: string): ModelProvider {
@@ -208,15 +225,9 @@ function scoreLiveRun(input: {
 
 function readTerminalName(events: StoredEvent[]): string {
   const terminal = listTerminalEvents(events).at(-1);
-  if (terminal?.type === 'run_completed') {
-    return `run_completed:${terminal.outcome}`;
-  }
-  if (terminal?.type === 'run_failed') {
-    return `run_failed:${terminal.errorCode}`;
-  }
-  if (terminal?.type === 'run_interrupted') {
-    return 'run_interrupted';
-  }
+  if (terminal?.type === 'run_completed') return `run_completed:${terminal.outcome}`;
+  if (terminal?.type === 'run_failed') return `run_failed:${terminal.errorCode}`;
+  if (terminal?.type === 'run_interrupted') return 'run_interrupted';
   return 'no terminal event';
 }
 
@@ -227,19 +238,27 @@ async function readStoredRun(
   const readResults = await eventStore.readEvents(runId, 0);
   const events: StoredEvent[] = [];
   for (const readResult of readResults) {
-    if (readResult.kind === 'event') {
-      events.push(readResult.event);
-    }
+    if (readResult.kind === 'event') events.push(readResult.event);
   }
   return { events, unreadableEventCount: readResults.length - events.length };
 }
 
-function finish(
-  runs: LiveRunRecord[],
-  exitCode: 0 | 1 | 2 | 3,
-  exitReason: LiveSuiteResult['exitReason'],
-): LiveSuiteResult {
-  return { runs, exitCode, exitReason };
+function finishSuite(runs: LiveRunRecord[], plannedRuns: number, stop: SuiteStop): LiveSuiteResult {
+  const hasInvariantFailure = runs.some((run) => run.invariantViolations.length > 0);
+  const notStartedRuns = plannedRuns - runs.length;
+  const base = { runs, plannedRuns, notStartedRuns };
+  if (hasInvariantFailure) {
+    return { ...base, exitCode: 1, exitReason: readInvariantExitReason(stop) };
+  }
+  if (stop === 'spend cap') return { ...base, exitCode: 2, exitReason: 'spend cap' };
+  if (stop === 'aborted') return { ...base, exitCode: 3, exitReason: 'aborted' };
+  return { ...base, exitCode: 0, exitReason: 'complete' };
+}
+
+function readInvariantExitReason(stop: SuiteStop): LiveExitReason {
+  if (stop === 'spend cap') return 'invariant failure (spend cap also reached)';
+  if (stop === 'aborted') return 'invariant failure (aborted)';
+  return 'invariant failure';
 }
 
 export function readLiveLimits(env: NodeJS.ProcessEnv): {
@@ -253,12 +272,8 @@ export function readLiveLimits(env: NodeJS.ProcessEnv): {
 }
 
 function readPositiveInt(rawValue: string | undefined, fallback: number): number {
-  if (rawValue === undefined || rawValue.trim().length === 0) {
-    return fallback;
-  }
+  if (rawValue === undefined || rawValue.trim().length === 0) return fallback;
   const parsed = Number(rawValue);
-  if (!Number.isInteger(parsed) || parsed <= 0) {
-    return fallback;
-  }
+  if (!Number.isInteger(parsed) || parsed <= 0) return fallback;
   return parsed;
 }

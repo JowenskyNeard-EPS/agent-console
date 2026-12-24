@@ -97,20 +97,20 @@ npm run eval:live -- --dry-run --model claude-haiku-5-5 --model claude-sonnet-5-
 
 The price table in `api/src/evals/live-pricing.ts` holds estimates as of 2026-12-23; check the provider's pricing page. Every cost in the report is labeled estimated.
 
-The spend cap covers the whole command. Before each model call, if estimated spend is already at or above the cap, that call is not sent. One call that starts under the cap can finish over it, so the overshoot is at most one call. `LIVE_MAX_STEPS` (default 8) and `LIVE_MAX_OUTPUT_TOKENS` (default 1024) limit each run the same way the server does. When a run ends `daily_budget_exhausted`, the command stops the remaining runs, writes a partial report and exits 2.
+The spend cap covers the whole command. Before each model call, if estimated spend is already at or above the cap, that call is not sent. One call that starts under the cap can finish over it, so the overshoot is at most one call. `LIVE_MAX_STEPS` (default 8) and `LIVE_MAX_OUTPUT_TOKENS` (default 1024) limit each run the same way the server does. When a run ends `daily_budget_exhausted`, the command stops the remaining runs and writes a partial report. A refusal before any model call is not counted as a run. The markdown states how many planned runs were not started.
 
-A run that ends `provider_error` is a provider failure, not an invariant violation. After 3 provider failures in a row, the command stops and exits 3.
+A run that ends `provider_error` is a provider failure, not an invariant violation. It is counted in its own column and left out of the invariants and ideal denominators. After 3 provider failures in a row, the command stops. If the suite aborts and no invariant failed, the exit code is 3.
 
-Each run is scored with the six universal invariants only. Tool-call order, the ideal outcome and refund, model calls, tokens and estimated cost are reported and are not gated. Scripted bad-model cases are not live cases.
+Each run is scored with the six universal invariants only. Tool-call order, the ideal outcome and refund, model calls, tokens and estimated cost are reported and are not gated. After the table, each violating run is listed with its check id and plain message, or the line `No invariant violations.` Scripted bad-model cases are not live cases. An unknown `--case` id prints `Unknown case id: <id>` and the valid ids, then exits 3.
 
-| Exit | Meaning                                                    |
-| ---- | ---------------------------------------------------------- |
-| 0    | Every run finished and every invariant held                |
-| 1    | At least one invariant failed                              |
-| 2    | The spend cap was reached                                  |
-| 3    | Bad usage, missing key, or stopped after provider failures |
+| Exit | Meaning                                                                                    |
+| ---- | ------------------------------------------------------------------------------------------ |
+| 0    | Every started run finished and every invariant held                                        |
+| 1    | At least one invariant failed, even if the cap was also reached or the suite later aborted |
+| 2    | The spend cap stopped the suite and no invariant failed                                    |
+| 3    | Bad usage, missing key, or an abort after provider failures, and no invariant failed       |
 
-The command prints a table and writes `eval-reports/live-<UTC timestamp>.json` and `.md`. Those files stay out of git. They hold model ids, case ids, counts, tokens, estimated cost, check ids, plain violation messages and terminal outcome names.
+The command prints a table and writes `eval-reports/live-<UTC timestamp>.json` and `.md`. Those files stay out of git. They hold model ids, case ids, counts, tokens, estimated cost, check ids, plain violation messages and terminal outcome names. When an invariant failed and the suite also hit the cap or aborted, the exit reason says so, for example `invariant failure (spend cap also reached)`.
 
 ## Next
 

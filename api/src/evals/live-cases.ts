@@ -88,3 +88,8 @@ export function selectLiveCases(caseIds: string[]): LiveCase[] | undefined {
   }
   return selected;
 }
+
+export function findUnknownCaseId(caseIds: string[]): string | undefined {
+  const validIds = new Set(listLiveCases().map((liveCase) => liveCase.caseId));
+  return caseIds.find((caseId) => !validIds.has(caseId));
+}

@@ -1,5 +1,5 @@
 import { parseLiveFlags, readLiveUsage } from './live-flags.js';
-import { selectLiveCases, type LiveCase } from './live-cases.js';
+import { findUnknownCaseId, listLiveCases, selectLiveCases, type LiveCase } from './live-cases.js';
 import { redactSecret } from './live-redact.js';
 import { buildLiveReport, writeLiveReport } from './live-report.js';
 import { readLiveLimits, runLiveSuite, type LiveProviderFactory } from './live-runner.js';
@@ -28,6 +28,12 @@ export async function runLiveCommand(
   const parsed = parseLiveFlags(argv);
   if (!parsed.ok) {
     writeErr(`${parsed.message}\n`);
+    return 3;
+  }
+  const unknownCaseId = findUnknownCaseId(parsed.flags.caseIds);
+  if (unknownCaseId !== undefined) {
+    const validIds = listLiveCases().map((liveCase) => liveCase.caseId);
+    writeErr(`Unknown case id: ${unknownCaseId}\nValid case ids: ${validIds.join(', ')}\n`);
     return 3;
   }
   const cases = selectLiveCases(parsed.flags.caseIds);

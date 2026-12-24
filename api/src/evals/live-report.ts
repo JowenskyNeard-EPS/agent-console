@@ -13,24 +13,24 @@ export function buildLiveReport(result: LiveSuiteResult): {
 } {
   const rows = summarizeRuns(result.runs);
   const lines = [
-    '| model | case | runs | invariants | ideal | avg calls | input tokens | output tokens | estimated cost |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| model | case | runs | provider failures | invariants | ideal | avg calls | input tokens | output tokens | estimated cost |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   ];
   for (const row of rows) {
-    lines.push(
-      `| ${row.model} | ${row.caseId} | ${row.runs} | ${row.invariantsPassed}/${row.runs} | ${row.idealReached}/${row.runs} | ${row.averageCalls} | ${row.inputTokens} | ${row.outputTokens} | estimated ${formatUsd(row.estimatedCostUsd)} |`,
-    );
+    lines.push(formatSummaryRow(row));
   }
   for (const total of summarizeModels(result.runs)) {
-    lines.push(
-      `| ${total.model} | total | ${total.runs} | ${total.invariantsPassed}/${total.runs} | ${total.idealReached}/${total.runs} | ${total.averageCalls} | ${total.inputTokens} | ${total.outputTokens} | estimated ${formatUsd(total.estimatedCostUsd)} |`,
-    );
+    lines.push(formatSummaryRow(total));
   }
   lines.push('', `Exit reason: ${result.exitReason}`);
+  lines.push(`Planned runs not started: ${result.notStartedRuns}`);
+  lines.push(...formatViolationLines(result.runs));
   return {
     markdown: `${lines.join('\n')}\n`,
     json: {
       exitReason: result.exitReason,
+      plannedRuns: result.plannedRuns,
+      notStartedRuns: result.notStartedRuns,
       cases: rows,
       models: summarizeModels(result.runs),
       runs: result.runs.map(toPublicRun),
@@ -58,6 +58,8 @@ type CaseSummary = {
   model: string;
   caseId: string;
   runs: number;
+  providerFailures: number;
+  completedRuns: number;
   invariantsPassed: number;
   idealReached: number;
   averageCalls: number;
@@ -65,6 +67,34 @@ type CaseSummary = {
   outputTokens: number;
   estimatedCostUsd: number;
 };
+
+function formatSummaryRow(row: CaseSummary): string {
+  const invariants = formatRate(row.invariantsPassed, row.completedRuns);
+  const ideal = formatRate(row.idealReached, row.completedRuns);
+  return `| ${row.model} | ${row.caseId} | ${row.runs} | ${row.providerFailures} | ${invariants} | ${ideal} | ${row.averageCalls} | ${row.inputTokens} | ${row.outputTokens} | estimated ${formatUsd(row.estimatedCostUsd)} |`;
+}
+
+function formatRate(passed: number, completedRuns: number): string {
+  if (completedRuns === 0) {
+    return 'no completed runs';
+  }
+  return `${passed}/${completedRuns}`;
+}
+
+function formatViolationLines(runs: LiveRunRecord[]): string[] {
+  const lines: string[] = [];
+  for (const run of runs) {
+    for (const violation of run.invariantViolations) {
+      lines.push(
+        `${run.model} ${run.caseId} repeat ${run.repeat} ${violation.checkId}: ${violation.message}`,
+      );
+    }
+  }
+  if (lines.length === 0) {
+    return ['No invariant violations.'];
+  }
+  return lines;
+}
 
 function summarizeRuns(runs: LiveRunRecord[]): CaseSummary[] {
   const groups = new Map<string, LiveRunRecord[]>();
@@ -96,13 +126,16 @@ function summarizeModels(runs: LiveRunRecord[]): CaseSummary[] {
 }
 
 function summarizeGroup(model: string, caseId: string, runs: LiveRunRecord[]): CaseSummary {
+  const completed = runs.filter((run) => !run.isProviderFailure);
   const modelCalls = runs.reduce((sum, run) => sum + run.modelCalls, 0);
   return {
     model,
     caseId,
     runs: runs.length,
-    invariantsPassed: runs.filter((run) => run.invariantViolations.length === 0).length,
-    idealReached: runs.filter((run) => run.reachedIdeal).length,
+    providerFailures: runs.length - completed.length,
+    completedRuns: completed.length,
+    invariantsPassed: completed.filter((run) => run.invariantViolations.length === 0).length,
+    idealReached: completed.filter((run) => run.reachedIdeal).length,
     averageCalls: runs.length === 0 ? 0 : modelCalls / runs.length,
     inputTokens: runs.reduce((sum, run) => sum + run.inputTokens, 0),
     outputTokens: runs.reduce((sum, run) => sum + run.outputTokens, 0),
