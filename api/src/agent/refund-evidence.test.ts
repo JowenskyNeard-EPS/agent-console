@@ -97,6 +97,8 @@ describe('refund gate without a successful lookup', () => {
   }
 
   it('refuses a proposal with no lookup at all and asks no human', async () => {
+    // A short timeout makes a missing gate fail fast instead of waiting on the desk.
+    desk = createApprovalDesk({ approvalTimeoutMs: 20 });
     const events = await runScript('run-no-lookup', 'duplicate_charge', [
       chargeCall('issue_refund', 'ch_1042', 4800),
       noActionFinish,
@@ -106,6 +108,8 @@ describe('refund gate without a successful lookup', () => {
   });
 
   it('refuses a proposal after a failed lookup only', async () => {
+    // A short timeout makes a missing gate fail fast instead of waiting on the desk.
+    desk = createApprovalDesk({ approvalTimeoutMs: 20 });
     const events = await runScript('run-failed-lookup', 'tool_error', [
       chargeCall('lookup_charge', 'ch_3000'),
       chargeCall('check_refund_policy', 'ch_3000'),

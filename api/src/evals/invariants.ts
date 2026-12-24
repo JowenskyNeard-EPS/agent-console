@@ -221,6 +221,7 @@ function isLeakedErrorText(text: string): boolean {
 
 // (g) Every approval request and every successful refund needs an earlier successful lookup_charge
 // for the run's own charge. The charge comes from the scenario, not from any event the run wrote.
+// This repeats the gate's evidence check on purpose, so a broken gate cannot vouch for itself.
 export function findRefundsWithoutLookup(events: StoredEvent[]): string[] {
   const chargeId = readRunChargeId(events);
   const problems: string[] = [];
