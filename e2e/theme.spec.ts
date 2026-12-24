@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { waitForAppReady } from './app-ready.js';
 
 const THEME_STORAGE_KEY = 'agent-console-theme';
 
@@ -169,6 +170,7 @@ test.describe('dark system theme', () => {
     await expectColorScheme(page, 'light');
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await waitForAppReady(page);
     await page.getByRole('button', { name: 'System' }).click();
     await expect(page.locator('html')).not.toHaveAttribute('data-theme');
     await expectColorScheme(page, 'dark');
