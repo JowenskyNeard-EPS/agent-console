@@ -1,6 +1,6 @@
 import { formatCents, SCENARIOS, type JsonValue, type StoredEvent } from '@console/shared';
 import { outcomeSummaryText } from './run-copy.js';
-import { toolLabel } from './tool-rows.js';
+import { REFUND_FAILED_LABEL, toolLabel } from './tool-rows.js';
 
 export const TRACE_TEXT_PREVIEW_LENGTH = 80;
 
@@ -122,7 +122,12 @@ function toolResultSummary(event: StoredEvent & { type: 'tool_result' }): string
   if (event.ok) {
     return `${label} ok`;
   }
-  return `${label} failed: ${previewText(event.errorMessage ?? '')}`;
+  const failureText = previewText(event.errorMessage ?? '');
+  // A failed refund call issued nothing, so it never reads as "Issued".
+  if (event.toolName === 'issue_refund') {
+    return `${REFUND_FAILED_LABEL}: ${failureText}`;
+  }
+  return `${label} failed: ${failureText}`;
 }
 
 function approvalRequestedSummary(event: StoredEvent & { type: 'approval_requested' }): string {

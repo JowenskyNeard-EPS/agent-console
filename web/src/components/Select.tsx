@@ -105,6 +105,7 @@ function SelectListbox({
       id={listboxId}
       ref={popupRef}
       className={`select-popup${directionClass}`}
+      style={popup.popupMaxHeightPx === null ? undefined : { maxHeight: popup.popupMaxHeightPx }}
       role="listbox"
       // Not labelled by the field's label, so a lookup by that label finds only the trigger.
       aria-label="Options"

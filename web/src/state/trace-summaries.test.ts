@@ -110,6 +110,31 @@ describe('trace summaries', () => {
     expect(summaryOf(failed)).toBe(`Looked up charge failed: ${expectedMessage}...`);
   });
 
+  it('summarizes a failed refund as a refund that failed, never as issued', () => {
+    const refundResult: NewEvent = {
+      type: 'tool_result',
+      callId: 'call_refund',
+      toolName: 'issue_refund',
+      ok: true,
+      output: { refundId: 'refund_1', chargeId: 'ch_1042', amountCents: 4800 },
+      errorMessage: null,
+    };
+    expect(summaryOf(refundResult)).toBe('Issued refund (mock) ok');
+    const failedRefund: NewEvent = {
+      ...refundResult,
+      ok: false,
+      output: null,
+      errorMessage: 'Refund blocked (simulated)',
+    };
+    expect(summaryOf(failedRefund)).toBe('Refund failed: Refund blocked (simulated)');
+    expect(summaryOf(failedRefund)).not.toContain('Issued');
+    const longFailedRefund: NewEvent = {
+      ...failedRefund,
+      errorMessage: `Refund blocked ${'x'.repeat(100)}`,
+    };
+    expect(summaryOf(longFailedRefund)).toBe(`Refund failed: Refund blocked ${'x'.repeat(65)}...`);
+  });
+
   it('summarizes approval_requested with the proposed and maximum amounts', () => {
     expect(summaryOf({ ...APPROVAL_REQUEST, maxAllowedAmountCents: 3000 })).toBe(
       'Approval requested: $48.00 proposed, $30.00 maximum',

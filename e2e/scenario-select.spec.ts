@@ -45,6 +45,16 @@ async function activeOptionOutlineWidthPx(page: Page): Promise<number> {
   return Number.parseFloat(String(outlineWidth));
 }
 
+async function expectPopupInsideViewport(page: Page, viewportHeightPx: number): Promise<void> {
+  const listBox = await scenarioList(page).boundingBox();
+  expect(listBox).not.toBeNull();
+  if (listBox === null) {
+    return;
+  }
+  expect(listBox.y).toBeGreaterThanOrEqual(0);
+  expect(listBox.y + listBox.height).toBeLessThanOrEqual(viewportHeightPx);
+}
+
 async function storeThemeBeforeLoad(page: Page, choice: 'light' | 'dark'): Promise<void> {
   await page.addInitScript({
     content: `window.localStorage.setItem('${THEME_STORAGE_KEY}', '${choice}');`,
@@ -91,6 +101,42 @@ for (const viewport of VIEWPORTS) {
     });
   }
 }
+
+test('on a short screen the open popup stays inside the viewport and scrolls inside itself', async ({
+  page,
+}) => {
+  const viewport = { width: 360, height: 420 };
+  await page.setViewportSize(viewport);
+  await page.goto('/');
+  await openAndWaitForPopup(page);
+  await expectPopupInsideViewport(page, viewport.height);
+  await page.keyboard.press('Escape');
+  await expect(scenarioField(page)).toHaveAttribute('aria-expanded', 'false');
+
+  // With the field in the middle of the viewport, neither side has room for the whole list, so
+  // the list must scroll inside itself. A string expression, because the e2e tsconfig has no DOM
+  // types.
+  await page.evaluate(`(() => {
+    const field = document.querySelector('[role="combobox"]');
+    field?.scrollIntoView({ block: 'center', behavior: 'auto' });
+  })()`);
+  await openAndWaitForPopup(page);
+  await expectPopupInsideViewport(page, viewport.height);
+  const scrolling: unknown = await page.evaluate(`(() => {
+    const popup = document.querySelector('[role="listbox"]');
+    if (popup === null) {
+      return null;
+    }
+    popup.scrollTop = 0;
+    const scrollTopBefore = popup.scrollTop;
+    popup.scrollTop = popup.scrollHeight;
+    return {
+      overflows: popup.scrollHeight > popup.clientHeight,
+      scrolled: popup.scrollTop > scrollTopBefore,
+    };
+  })()`);
+  expect(scrolling).toEqual({ overflows: true, scrolled: true });
+});
 
 test('the keyboard opens, moves, picks with Enter and Space, and Escape keeps focus', async ({
   page,

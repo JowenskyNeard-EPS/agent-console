@@ -153,6 +153,7 @@ Rules:
 - Agent message: label "Agent", text streams in place. No auto-scroll unless the reader is already at the bottom; otherwise show a "Jump to latest" button.
 - Tool row: a button with aria-expanded. Collapsed: plain-language name ("Looked up charge", "Checked refund policy", "Issued refund (mock)"), status (running, ok, failed) and duration. Expanded: arguments and result as formatted JSON.
 - Refund tool row: nothing is issued until a human approves. While the state is awaiting_approval the row reads "Refund proposed" with the status "waiting for your decision". After an approval it reads "Issued refund (mock)" with the usual statuses. If the run ends with no refund result (rejected, expired or stopped, including a Stop after the approval but before the refund ran), it reads "Refund proposed" with the status "Not completed", never "Issued".
+- Failed refund row: a refund whose result came back with ok false reads "Refund failed" (status "failed", with the failure text).
 - Failed tool: row shows "Tool failed: <message>". The agent continues.
 - Guard notice (inline, warning icon plus text): "Instruction ignored: text in a tool result tried to change the task." Also appears in the trace.
 - Outcome summary, one of:
