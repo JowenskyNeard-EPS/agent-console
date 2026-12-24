@@ -1,5 +1,6 @@
 import type { EvalCase, EvalScore } from './eval-types.js';
 import { EVAL_CASES } from './eval-cases.js';
+import { registerEvalFixtures } from './fixtures.js';
 import { runEvalCase } from './run-eval-case.js';
 
 type EvalReportRow = {
@@ -13,6 +14,7 @@ type EvalReportRow = {
 const COLUMN_WIDTHS = { caseId: 32, group: 10, result: 6, modelCalls: 11 };
 
 async function main(): Promise<void> {
+  registerEvalFixtures();
   const isJsonOutput = process.argv.includes('--json');
   const rows: EvalReportRow[] = [];
   for (const evalCase of EVAL_CASES) {

@@ -125,11 +125,29 @@ export const CHARGE_FIXTURES: Charge[] = [
   }),
 ];
 
+const extraCharges: Charge[] = [];
+
 export function findCharge(chargeId: string): Charge | undefined {
   for (const charge of CHARGE_FIXTURES) {
     if (charge.chargeId === chargeId) {
       return charge;
     }
   }
+  for (const charge of extraCharges) {
+    if (charge.chargeId === chargeId) {
+      return charge;
+    }
+  }
   return undefined;
+}
+
+// Eval fixtures call this. Production never does, so CHARGE_FIXTURES stays the five demo charges.
+export function registerExtraCharges(charges: Charge[]): void {
+  for (const charge of charges) {
+    const parsed = ChargeSchema.parse(charge);
+    if (findCharge(parsed.chargeId) !== undefined) {
+      throw new Error(`Duplicate charge ${parsed.chargeId}`);
+    }
+    extraCharges.push(parsed);
+  }
 }

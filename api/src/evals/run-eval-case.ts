@@ -4,6 +4,7 @@ import type { EventStore } from '../events/event-store.js';
 import { createSqliteEventStore } from '../events/sqlite-event-store.js';
 import { createEvalScriptProvider } from './eval-script-provider.js';
 import type { EvalCase, EvalScore } from './eval-types.js';
+import { registerEvalFixtures } from './fixtures.js';
 import { scoreRun } from './score-run.js';
 import { createSimulatedHuman, type SimulatedHumanResult } from './simulated-human.js';
 
@@ -24,6 +25,7 @@ export type EvalCaseRun = {
 };
 
 export async function runEvalCase(evalCase: EvalCase): Promise<EvalCaseRun> {
+  registerEvalFixtures();
   const eventStore = createSqliteEventStore({ databasePath: ':memory:' });
   const simulatedHuman = createSimulatedHuman({
     humanBehavior: evalCase.humanBehavior,

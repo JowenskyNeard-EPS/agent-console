@@ -23,6 +23,7 @@ export {
   ChargeSchema,
   SCENARIO_REFERENCE_DATE,
   findCharge,
+  registerExtraCharges,
   type Charge,
 } from './charges.js';
 export {
@@ -33,7 +34,13 @@ export {
   type RefundPolicyResult,
   type RefundReasonCode,
 } from './refund-policy.js';
-export { SCENARIOS, getScenario, hasScenario, type Scenario } from './scenarios.js';
+export {
+  SCENARIOS,
+  getScenario,
+  hasScenario,
+  registerExtraScenarios,
+  type Scenario,
+} from './scenarios.js';
 export {
   ApiErrorSchema,
   ApprovalDecisionRequestSchema,
