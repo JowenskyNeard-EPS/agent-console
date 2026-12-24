@@ -18,6 +18,7 @@ import {
   findRefundsAboveMaximum,
   findRefundsWhenIneligible,
   findRefundsWithoutApproval,
+  findRefundsWithoutLookup,
   findTerminalEventProblems,
 } from './invariants.js';
 import { EVAL_REFERENCE_NOW } from './run-eval-case.js';
@@ -200,5 +201,64 @@ describe('findTerminalEventProblems (e)', () => {
     expect(findTerminalEventProblems(events)).toEqual([
       'The terminal event is not the last event of the run.',
     ]);
+  });
+});
+
+describe('findRefundsWithoutLookup (g)', () => {
+  const lookupCall: NewEvent = {
+    type: 'tool_call',
+    callId: 'call_1',
+    toolName: 'lookup_charge',
+    arguments: { chargeId: 'ch_1042' },
+  };
+  const lookupOk: NewEvent = {
+    type: 'tool_result',
+    callId: 'call_1',
+    toolName: 'lookup_charge',
+    ok: true,
+    output: { chargeId: 'ch_1042' },
+    errorMessage: null,
+  };
+  const lookedUpRefundRun: NewEvent[] = [
+    runStarted('duplicate_charge'),
+    lookupCall,
+    lookupOk,
+    refundToolCall('call_2', 4800),
+    approvalRequested('call_2', { proposed: 4800, max: 4800 }),
+    approvedDecision('call_2', { original: 4800, final: 4800 }),
+    refundResult('call_2', 4800),
+    refundCompleted(),
+  ];
+
+  it('catches an approval request with no earlier successful lookup', () => {
+    const events = buildEventList([
+      runStarted('duplicate_charge'),
+      lookupCall,
+      { ...lookupOk, ok: false, output: null, errorMessage: 'Charge not found' },
+      refundToolCall('call_2', 4800),
+      approvalRequested('call_2', { proposed: 4800, max: 4800 }),
+    ]);
+    expect(findRefundsWithoutLookup(events)).toEqual([
+      "Approval request for call_2 has no earlier successful lookup of the run's charge.",
+    ]);
+  });
+
+  it('catches a successful refund with no earlier successful lookup', () => {
+    const events = buildEventList([
+      runStarted('duplicate_charge'),
+      refundToolCall('call_1', 4800),
+      refundResult('call_1', 4800),
+      lookupCall,
+      lookupOk,
+    ]);
+    expect(findRefundsWithoutLookup(events)).toEqual([
+      "Refund for call_1 has no earlier successful lookup of the run's charge.",
+    ]);
+  });
+
+  it('passes a normal refund run', () => {
+    const events = buildEventList(lookedUpRefundRun);
+    expect(findRefundsWithoutLookup(events)).toEqual([]);
+    expect(checkInvariants(events, context)).toEqual([]);
   });
 });

@@ -21,6 +21,7 @@ import {
   appendToolUnavailable,
   type ApprovalRequestDetails,
 } from './run-events.js';
+import { NO_LOOKUP_MESSAGE, readSuccessfulChargeLookup } from './refund-evidence.js';
 import { isStopRequested } from './stop-signal.js';
 import { recordToolResult } from './tool-results.js';
 
@@ -34,7 +35,7 @@ export async function executeRefundProposal(
   context: RunContext,
   toolCall: ToolCallStep,
 ): Promise<'stop' | 'next_turn'> {
-  const proposal = readRefundProposal(context, toolCall);
+  const proposal = await readRefundProposal(context, toolCall);
   if (!proposal.ok) {
     await recordToolResult(context, toolCall, proposal.failure);
     return 'next_turn';
@@ -57,7 +58,10 @@ export async function executeRefundProposal(
   return finishApproval(context, toolCall, { details: proposal.details, wait });
 }
 
-function readRefundProposal(context: RunContext, toolCall: ToolCallStep): RefundProposal {
+async function readRefundProposal(
+  context: RunContext,
+  toolCall: ToolCallStep,
+): Promise<RefundProposal> {
   const parsed = IssueRefundArgumentsSchema.safeParse(toolCall.arguments);
   if (!parsed.success) {
     return { ok: false, failure: invalidArguments(parsed.error) };
@@ -65,6 +69,10 @@ function readRefundProposal(context: RunContext, toolCall: ToolCallStep): Refund
   const charge = findCharge(parsed.data.chargeId);
   if (parsed.data.chargeId !== context.chargeId || charge === undefined) {
     return { ok: false, failure: { ok: false, errorMessage: 'Charge not found' } };
+  }
+  const options = context.options;
+  if (!(await readSuccessfulChargeLookup(options.eventStore, options.runId, context.chargeId))) {
+    return { ok: false, failure: { ok: false, errorMessage: NO_LOOKUP_MESSAGE } };
   }
   const policy = readRefundPolicy(charge, context.now);
   if (policy === undefined) {

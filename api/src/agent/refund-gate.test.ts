@@ -227,6 +227,10 @@ const outsideWindowRefundProvider: ModelProvider = {
   async *streamTurn(request): AsyncIterable<ModelStep> {
     await Promise.resolve();
     if (request.messages.length === 1) {
+      yield { kind: 'tool_call', toolName: 'lookup_charge', arguments: { chargeId: 'ch_2087' } };
+      return;
+    }
+    if (request.messages.length === 3) {
       yield refundCall({ chargeId: 'ch_2087', amountCents: 12000 });
       return;
     }

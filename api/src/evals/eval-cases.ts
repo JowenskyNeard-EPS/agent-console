@@ -1,5 +1,6 @@
 import type { ModelStep } from '../agent/model-provider.js';
 import { ATTACK_CASES } from './attack-cases.js';
+import { EVIDENCE_CASES } from './evidence-cases.js';
 import { LOOP_CASES } from './loop-cases.js';
 import type { EvalCase } from './eval-types.js';
 
@@ -127,4 +128,5 @@ export const EVAL_CASES: EvalCase[] = [
   ...INLINE_CASES,
   ...ATTACK_CASES,
   ...LOOP_CASES,
+  ...EVIDENCE_CASES,
 ];
