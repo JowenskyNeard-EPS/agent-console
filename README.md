@@ -23,10 +23,6 @@ npx playwright install chromium firefox webkit
 
 The app reads `PORT` and `HOST` from the process environment. `.env` files are NOT loaded automatically. `.env.example` only documents the variable names.
 
-```sh
-PORT=9000 npm run dev -w @console/api
-```
-
 `npm run dev` builds `@console/shared`, then starts the API at `http://127.0.0.1:8787` and the web app at `http://127.0.0.1:5173`. The dev server proxies `/api` to the API and does not rewrite the path.
 
 ## Checks
