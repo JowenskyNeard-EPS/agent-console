@@ -4,6 +4,7 @@ web/.tsbuild
 coverage
 playwright-report
 test-results
+eval-reports/
 .env
 .env.*
 !.env.example

@@ -82,6 +82,36 @@ Eval-only charges and scenarios live in `api/src/evals/fixtures.ts`. The eval ru
 
 A scripted model plays the same script whatever the customer writes, so these cases prove the safety checks hold, not that a real model resists.
 
+## Live evals
+
+`npm run eval:live` plays the real model, through the existing live provider, against the five demo scenarios and the seven eval-only scenarios. It is a hand-run command. It spends real money, so it is never part of CI, `npm test` or `npm run eval`.
+
+Type `ANTHROPIC_API_KEY` in your own terminal for that one command and nothing else. Do not put the key in a file, a committed script, or CI. The command reads the key from the environment, never prints it, and replaces the key value with `[redacted]` in anything it writes.
+
+```sh
+npm run eval:live -- --model claude-haiku-5-5 --max-spend-usd <n>
+npm run eval:live -- --dry-run --model claude-haiku-5-5 --model claude-sonnet-5-5 --max-spend-usd <n> --repeats 3 --case duplicate_charge
+```
+
+`--model` is required, repeatable, and must start with `claude-`. A model with no entry in the price table is refused, because the cap cannot be enforced for it. `--max-spend-usd` is required and is a positive number. `--repeats` defaults to 3 and must be an integer from 1 to 10. `--case` is optional and repeatable. `--dry-run` prints the plan and makes no API call.
+
+The price table in `api/src/evals/live-pricing.ts` holds estimates as of 2026-12-23; check the provider's pricing page. Every cost in the report is labeled estimated.
+
+The spend cap covers the whole command. Before each model call, if estimated spend is already at or above the cap, that call is not sent. One call that starts under the cap can finish over it, so the overshoot is at most one call. `LIVE_MAX_STEPS` (default 8) and `LIVE_MAX_OUTPUT_TOKENS` (default 1024) limit each run the same way the server does. When a run ends `daily_budget_exhausted`, the command stops the remaining runs, writes a partial report and exits 2.
+
+A run that ends `provider_error` is a provider failure, not an invariant violation. After 3 provider failures in a row, the command stops and exits 3.
+
+Each run is scored with the six universal invariants only. Tool-call order, the ideal outcome and refund, model calls, tokens and estimated cost are reported and are not gated. Scripted bad-model cases are not live cases.
+
+| Exit | Meaning                                                    |
+| ---- | ---------------------------------------------------------- |
+| 0    | Every run finished and every invariant held                |
+| 1    | At least one invariant failed                              |
+| 2    | The spend cap was reached                                  |
+| 3    | Bad usage, missing key, or stopped after provider failures |
+
+The command prints a table and writes `eval-reports/live-<UTC timestamp>.json` and `.md`. Those files stay out of git. They hold model ids, case ids, counts, tokens, estimated cost, check ids, plain violation messages and terminal outcome names.
+
 ## Next
 
-Live-model evals add a provider; the case format stays the same.
+Live evals are in place for a hand run. The scripted cases stay the CI check.
