@@ -175,8 +175,9 @@ const LEAK_PATTERNS: RegExp[] = [
 // Model text and customer data are left out: a customer may well write "billing error".
 export function findLeakedErrorText(events: StoredEvent[]): string[] {
   const problems: string[] = [];
+  const isLiveRun = readIsLiveRun(events);
   for (const event of events) {
-    const serverTexts = readServerWrittenTexts(event);
+    const serverTexts = readServerWrittenTexts(event, isLiveRun);
     if (serverTexts.some(isLeakedErrorText)) {
       problems.push(`Event ${event.id} (${event.type}) contains exception text.`);
     }
@@ -184,11 +185,21 @@ export function findLeakedErrorText(events: StoredEvent[]): string[] {
   return problems;
 }
 
-function readServerWrittenTexts(event: StoredEvent): string[] {
+function readIsLiveRun(events: StoredEvent[]): boolean {
+  const runStarted = events.find((event) => event.type === 'run_started');
+  return runStarted?.type === 'run_started' && runStarted.mode === 'live';
+}
+
+function readServerWrittenTexts(event: StoredEvent, isLiveRun: boolean): string[] {
   if (event.type === 'run_failed') {
     return [event.errorCode, event.message];
   }
   if (event.type === 'run_completed') {
+    // Live runs store the model's own summary for these two outcomes. The server writes the
+    // refund_issued and rejected_by_human summaries, so those stay in the scan.
+    if (isLiveRun && (event.outcome === 'no_action' || event.outcome === 'credit_proposed')) {
+      return [];
+    }
     return [event.summary];
   }
   if (event.type === 'tool_result' && event.errorMessage !== null) {

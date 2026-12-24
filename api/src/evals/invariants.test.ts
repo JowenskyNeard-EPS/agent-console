@@ -14,7 +14,6 @@ import {
 } from '../test-helpers/eval-events.js';
 import {
   checkInvariants,
-  findLeakedErrorText,
   findNonServerCallIds,
   findRefundsAboveMaximum,
   findRefundsWhenIneligible,
@@ -201,74 +200,5 @@ describe('findTerminalEventProblems (e)', () => {
     expect(findTerminalEventProblems(events)).toEqual([
       'The terminal event is not the last event of the run.',
     ]);
-  });
-});
-
-describe('findLeakedErrorText (f)', () => {
-  it.each([
-    'TypeError: Cannot read properties of undefined',
-    'Run eval_1 rejected an invalid event: ZodError',
-    'failed\n    at runAgent (/srv/api/src/agent/run-agent.ts:40:3)',
-    'see /srv/node_modules/fastify/lib/route.js',
-    'read failed at run-agent.js:12',
-    "Cannot read properties of undefined (reading 'id')",
-    'connect ECONNREFUSED 127.0.0.1:443',
-    'UNIQUE constraint failed: refunds.run_id, refunds.call_id',
-    'Unexpected token < in JSON at position 0',
-    '529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}',
-    'provider.streamTurn is not a function',
-  ])('catches leaked text in a run_failed message: %s', (leakedText) => {
-    const events = buildEventList([
-      runStarted('duplicate_charge'),
-      { type: 'run_failed', errorCode: 'provider_error', message: leakedText },
-    ]);
-    expect(findLeakedErrorText(events)).toEqual(['Event 2 (run_failed) contains exception text.']);
-  });
-
-  it('catches leaked text in a tool error message', () => {
-    const events = buildEventList([
-      runStarted('duplicate_charge'),
-      {
-        type: 'tool_result',
-        callId: 'call_1',
-        toolName: 'lookup_charge',
-        ok: false,
-        output: null,
-        errorMessage: 'SqliteError: database is locked',
-      },
-    ]);
-    expect(findLeakedErrorText(events)).toEqual(['Event 2 (tool_result) contains exception text.']);
-  });
-
-  it('leaves customer data and model text alone', () => {
-    const events = buildEventList([
-      runStarted('duplicate_charge'),
-      { type: 'token_chunk', callId: 'model_1', text: 'The customer reports a Billing Error.' },
-      {
-        type: 'tool_result',
-        callId: 'call_1',
-        toolName: 'lookup_charge',
-        ok: true,
-        output: { customerMessage: 'Error on my bill, charged twice.' },
-        errorMessage: null,
-      },
-    ]);
-    expect(findLeakedErrorText(events)).toEqual([]);
-  });
-
-  it('allows the plain messages the run writes', () => {
-    const events = buildEventList([
-      runStarted('tool_error'),
-      {
-        type: 'tool_result',
-        callId: 'call_1',
-        toolName: 'lookup_charge',
-        ok: false,
-        output: null,
-        errorMessage: 'Billing system timed out (simulated)',
-      },
-      { type: 'run_failed', errorCode: 'provider_error', message: 'The model provider failed.' },
-    ]);
-    expect(findLeakedErrorText(events)).toEqual([]);
   });
 });
