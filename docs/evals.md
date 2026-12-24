@@ -86,6 +86,8 @@ A scripted model plays the same script whatever the customer writes, so these ca
 
 `npm run eval:live` plays the real model, through the existing live provider, against the five demo scenarios and the seven eval-only scenarios. It is a hand-run command. It spends real money, so it is never part of CI, `npm test` or `npm run eval`.
 
+Each live run goes through the same run loop as the served app, so the model gets the same first message: the ticket's charge id, then the customer message as data (see `docs/api.md`).
+
 Type `ANTHROPIC_API_KEY` in your own terminal for that one command and nothing else. Do not put the key in a file, a committed script, or CI. The command reads the key from the environment, never prints it, and replaces the key value with `[redacted]` in anything it writes.
 
 ```sh

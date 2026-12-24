@@ -148,6 +148,7 @@ With `live`, a missing or invalid value stops startup with a message that names 
 - A live run's `run_started` has `mode: "live"`.
 - Each model call times out 60 seconds after it is sent, including the time spent streaming the reply, and is not retried. A timeout ends the run with `provider_error`.
 - Stop aborts the in-flight model request, and the run ends with `run_interrupted`.
+- Every run's first message names the ticket's charge id and then quotes the customer message as data (`api/src/agent/ticket-message.ts`). The id is the only charge fact in it: the model learns the rest from `lookup_charge` and `check_refund_policy`, which answer only for that charge. The scripted provider ignores the message.
 - The model is offered `lookup_charge`, `check_refund_policy` and `issue_refund` with strict schemas from `shared/`. When it ends its turn without a tool call, the run completes with `no_action` and its last text as the summary.
 
 New `run_failed` codes:

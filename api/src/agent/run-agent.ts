@@ -33,6 +33,7 @@ import {
 import { checkSpendLimits, recordModelUsage } from './spend-limits.js';
 import { recordToolResult } from './tool-results.js';
 import { isStopRequested } from './stop-signal.js';
+import { buildTicketMessage } from './ticket-message.js';
 
 export type { RunAgentOptions } from './run-agent-types.js';
 export { PROVIDER_ERROR_MESSAGE } from './run-events.js';
@@ -45,7 +46,7 @@ export async function runAgent(options: RunAgentOptions): Promise<void> {
   }
   const context: RunContext = {
     options,
-    messages: [{ role: 'user', text: scenario.customerMessage }],
+    messages: [{ role: 'user', text: buildTicketMessage(scenario) }],
     now: options.now ?? SCENARIO_REFERENCE_DATE,
     chargeId: scenario.chargeId,
     toolCallCount: 0,
