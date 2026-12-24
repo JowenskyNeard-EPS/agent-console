@@ -1,4 +1,4 @@
-import { CHARGE_FIXTURES, SCENARIOS, SCENARIO_REFERENCE_DATE, getScenario } from '@console/shared';
+import { CHARGE_FIXTURES, SCENARIOS, SCENARIO_REFERENCE_DATE, findCharge } from '@console/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EventStore } from '../events/event-store.js';
 import { createSqliteEventStore } from '../events/sqlite-event-store.js';
@@ -20,20 +20,26 @@ describe('buildTicketMessage', () => {
     expect(ticketText).toContain(scenario.customerMessage);
   });
 
-  it('gives no other charge id and no charge details', () => {
-    const scenario = getScenario('duplicate_charge');
-    const ticketText = buildTicketMessage(scenario);
+  it.each(SCENARIOS)(
+    'gives no other charge id and no charge details for $scenarioId',
+    (scenario) => {
+      const ticketText = buildTicketMessage(scenario);
+      const charge = findCharge(scenario.chargeId);
 
-    for (const charge of CHARGE_FIXTURES) {
-      if (charge.chargeId !== scenario.chargeId) {
-        expect(ticketText).not.toContain(charge.chargeId);
+      for (const otherCharge of CHARGE_FIXTURES) {
+        if (otherCharge.chargeId !== scenario.chargeId) {
+          expect(ticketText).not.toContain(otherCharge.chargeId);
+        }
       }
-    }
-    // ch_1042 has a similar charge, ch_1041, that the model only learns from lookup_charge.
-    expect(ticketText).not.toContain('ch_1041');
-    expect(ticketText).not.toContain('4800');
-    expect(ticketText).not.toContain('Riley Park');
-  });
+      // Similar charges, the total and the name reach the model only through lookup_charge.
+      for (const similarCharge of charge?.similarCharges ?? []) {
+        expect(ticketText).not.toContain(similarCharge.chargeId);
+      }
+      expect(ticketText).not.toContain(String(charge?.totalCents));
+      expect(ticketText).not.toContain(charge?.customerName);
+      expect(ticketText).not.toContain(charge?.description);
+    },
+  );
 });
 
 describe('the first model request of a run', () => {
