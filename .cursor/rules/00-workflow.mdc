@@ -4,11 +4,13 @@ alwaysApply: true
 ---
 
 # Git
-- Never run git add, commit, push, stash, checkout, switch or reset. Leave changes uncommitted.
+- At the maintainer's laptop, Cursor never runs git add, commit, push, stash, checkout, switch, restore or reset, and leaves changes uncommitted.
 - If the branch is main, stop and say so. If the tree has unrelated uncommitted changes, stop and report them.
 - One task per branch. No worktrees or debug files in the repo; use /tmp.
 - Commit and PR text: no Co-Authored-By, no session trailers, no "Generated with" footer.
-- These git limits are for Cursor. Other agents follow AGENTS.md: they may open PRs, but never merge or push to main.
+- Background agents (the Cursor cloud agent and Claude Duet) may create their own branch, commit, push it and open a draft PR. They never merge, never push to main, and say so if they force-push their own branch. Commits are authored as the maintainer.
+- Every branch is reviewed by a separate QA agent before its PR opens, and a PR passes only with CI 5 of 5 green on its head. CI decides, so a test is never edited to pass on a local machine.
+- Agents post no comments on a PR and leave its description alone.
 
 # Processes and installs
 - One heavy command at a time, in the foreground. No background terminals or dev servers left running.
@@ -27,9 +29,20 @@ alwaysApply: true
 
 # Decisions log
 - Log any real failure in the maintainer's private notes the same day.
-- When a task finishes, update the Status section of AGENTS.md in the same branch.
+- Do not edit AGENTS.md in a feature PR unless the prompt says to. The maintainer batches Status updates into one docs PR.
 
 # Report format (end of every task)
+- The report is the final message to the maintainer only. Nothing is posted on GitHub.
 - 60 lines or fewer. Tables and numbers. No step narration.
-- Sections: files changed, check results, resolved versions (if deps changed), git status, git diff --stat, UNSURE list, suggested commit message, suggested PR message (What / Changes / Notes / Checklist with "CI passes" unticked).
+- Start with the header lines TO / PR / BRANCH / YOUR PRIOR WORK when the prompt gave them.
+- Sections, in this order:
+  1. Head sha.
+  2. git diff --stat.
+  3. Check results.
+  4. CI table of the 5 jobs: verify, e2e-run chromium, e2e-run firefox, e2e-run webkit, and the e2e gate.
+  5. QA line: verdict, findings found, findings fixed, name of the separate agent that ran it.
+  6. Proof table, when the task adds or changes a safety rule or a check: step, result, hash before and after.
+  7. FAILURES.
+  8. UNSURE.
+- Suggested commit message only if you did not commit. No suggested PR message.
 - Run checks in this order, one at a time: format:check, lint, typecheck, test, build. Run e2e only when the task touches web, api routes or CI.
