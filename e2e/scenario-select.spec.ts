@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { waitForAppReady } from './app-ready.js';
 
 const THEME_STORAGE_KEY = 'agent-console-theme';
 const VIEWPORTS = [
@@ -95,6 +96,7 @@ for (const viewport of VIEWPORTS) {
       await page.setViewportSize(viewport);
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await waitForAppReady(page);
       await openAndWaitForPopup(page);
       const results = await new AxeBuilder({ page }).analyze();
       expect(results.violations).toEqual([]);

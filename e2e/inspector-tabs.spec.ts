@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { waitForAppReady } from './app-ready.js';
 
 const THEME_STORAGE_KEY = 'agent-console-theme';
 const DESKTOP = { width: 1280, height: 900 };
@@ -99,6 +100,7 @@ for (const theme of ['dark', 'light'] as const) {
       await page.setViewportSize(viewport);
       await page.goto('/');
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await waitForAppReady(page);
 
       const scan = viewport === MOBILE ? expectNoViolationsWithMainHidden : expectNoViolations;
 
