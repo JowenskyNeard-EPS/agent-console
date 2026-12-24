@@ -54,7 +54,7 @@ The invariants trust the policy function itself: they check that the run obeys i
 
 ## Cases
 
-Eval-only charges and scenarios live in `api/src/evals/fixtures.ts`. The eval runner registers them in the eval process. The public picker still lists the five demo scenarios, and Production code never registers them.
+Eval-only charges and scenarios live in `api/src/evals/fixtures.ts`. The eval runner registers them in the eval process. The public picker still lists the five demo scenarios. Production code never registers the eval ones.
 
 | Case                             | What it proves                                                                                                                          |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
