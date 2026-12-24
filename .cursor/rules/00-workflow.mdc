@@ -10,7 +10,7 @@ alwaysApply: true
 - Commit and PR text: no Co-Authored-By, no session trailers, no "Generated with" footer.
 - Background agents (the Cursor cloud agent and Claude Duet) may create their own branch, commit, push it and open a draft PR. They never merge, never push to main, and say so if they force-push their own branch. Commits are authored as the maintainer.
 - Every branch is reviewed by a separate QA agent before its PR opens, and a PR passes only with CI 5 of 5 green on its head. CI decides, so a test is never edited to pass on a local machine.
-- Agents post no comments on a PR and leave its description alone.
+- Agents post no comments on a PR. The PR description is a short plain note in the agent's own words: what was wrong or missing, what changed, how it was checked. No headings, checklists, emoji, bold, marketing words, footers or agent session links.
 
 # Processes and installs
 - One heavy command at a time, in the foreground. No background terminals or dev servers left running.
@@ -39,10 +39,11 @@ alwaysApply: true
   1. Head sha.
   2. git diff --stat.
   3. Check results.
-  4. CI table of the 5 jobs: verify, e2e-run chromium, e2e-run firefox, e2e-run webkit, and the e2e gate.
-  5. QA line: verdict, findings found, findings fixed, name of the separate agent that ran it.
-  6. Proof table, when the task adds or changes a safety rule or a check: step, result, hash before and after.
-  7. FAILURES.
-  8. UNSURE.
+  4. Resolved versions, only if dependencies changed.
+  5. CI table of the 5 jobs: verify, e2e-run chromium, e2e-run firefox, e2e-run webkit, and the e2e gate.
+  6. QA line: verdict, findings found, findings fixed, name of the separate agent that ran it.
+  7. Proof table, when the task adds or changes a safety rule or a check: step, result, hash before and after.
+  8. FAILURES.
+  9. UNSURE.
 - Suggested commit message only if you did not commit. No suggested PR message.
 - Run checks in this order, one at a time: format:check, lint, typecheck, test, build. Run e2e only when the task touches web, api routes or CI.

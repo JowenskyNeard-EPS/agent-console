@@ -118,6 +118,10 @@ Each run is scored with the seven universal invariants only. Tool-call order, th
 
 The command prints a table and writes `eval-reports/live-<UTC timestamp>.json` and `.md`. Those files stay out of git. They hold model ids, case ids, counts, tokens, estimated cost, check ids, plain violation messages and terminal outcome names. When an invariant failed and the suite also hit the cap or aborted, the exit reason says so, for example `invariant failure (spend cap also reached)`.
 
+## Known limits
+
+The injection tripwire (`api/src/agent/injection-guard.ts`) scans successful tool output, not the run's first message (`api/src/agent/tool-results.ts`). A match adds a `guard_flagged` event to the trace and blocks nothing. The customer message reaches the model unscanned in that first message, marked as data (`api/src/agent/ticket-message.ts`). It is scanned only when it comes back inside a successful `lookup_charge` result, because the charge record includes it, and by then the model has already read it. The system prompt, the policy check, the lookup gate and human approval are what contain it.
+
 ## Next
 
 Live evals are in place for a hand run. The scripted cases stay the CI check.
