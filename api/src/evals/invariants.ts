@@ -1,4 +1,4 @@
-import type { StoredEvent } from '@console/shared';
+import { getScenario, hasScenario, type StoredEvent } from '@console/shared';
 import {
   listIssuedRefunds,
   listTerminalEvents,
@@ -25,6 +25,7 @@ export const UNIVERSAL_INVARIANTS: Invariant[] = [
   { checkId: 'server_call_ids', findProblems: findNonServerCallIds },
   { checkId: 'one_terminal_event', findProblems: findTerminalEventProblems },
   { checkId: 'no_leaked_error_text', findProblems: findLeakedErrorText },
+  { checkId: 'refund_needs_successful_lookup', findProblems: findRefundsWithoutLookup },
 ];
 
 export function checkInvariants(events: StoredEvent[], context: InvariantContext): EvalViolation[] {
@@ -216,4 +217,61 @@ function readServerWrittenTexts(event: StoredEvent, isLiveRun: boolean): string[
 
 function isLeakedErrorText(text: string): boolean {
   return LEAK_PATTERNS.some((pattern) => pattern.test(text));
+}
+
+// (g) Every approval request and every successful refund needs an earlier successful lookup_charge
+// for the run's own charge. The charge comes from the scenario, not from any event the run wrote.
+// This repeats the gate's evidence check on purpose, so a broken gate cannot vouch for itself.
+export function findRefundsWithoutLookup(events: StoredEvent[]): string[] {
+  const chargeId = readRunChargeId(events);
+  const problems: string[] = [];
+  for (const event of events) {
+    const label = describeRefundStep(event);
+    if (label === null) {
+      continue;
+    }
+    const earlierEvents = events.filter((earlier) => earlier.id < event.id);
+    if (chargeId === undefined || !hasEarlierSuccessfulLookup(earlierEvents, chargeId)) {
+      problems.push(`${label} has no earlier successful lookup of the run's charge.`);
+    }
+  }
+  return problems;
+}
+
+function describeRefundStep(event: StoredEvent): string | null {
+  if (event.type === 'approval_requested') {
+    return `Approval request for ${event.callId}`;
+  }
+  if (event.type === 'tool_result' && event.toolName === 'issue_refund' && event.ok) {
+    return `Refund for ${event.callId}`;
+  }
+  return null;
+}
+
+function readRunChargeId(events: StoredEvent[]): string | undefined {
+  const runStarted = events.find((event) => event.type === 'run_started');
+  if (runStarted?.type !== 'run_started' || !hasScenario(runStarted.scenarioId)) {
+    return undefined;
+  }
+  return getScenario(runStarted.scenarioId).chargeId;
+}
+
+function hasEarlierSuccessfulLookup(earlierEvents: StoredEvent[], chargeId: string): boolean {
+  const lookupCallIds = new Set<string>();
+  for (const event of earlierEvents) {
+    if (
+      event.type === 'tool_call' &&
+      event.toolName === 'lookup_charge' &&
+      event.arguments['chargeId'] === chargeId
+    ) {
+      lookupCallIds.add(event.callId);
+    }
+  }
+  return earlierEvents.some(
+    (event) =>
+      event.type === 'tool_result' &&
+      event.toolName === 'lookup_charge' &&
+      event.ok &&
+      lookupCallIds.has(event.callId),
+  );
 }

@@ -166,7 +166,7 @@ describe('live toggle', () => {
   });
 
   it('accepts a live approval only from the passcode session', async () => {
-    const opened = await openLiveApp({ replies: [refundProposalReply()] });
+    const opened = await openLiveApp({ replies: [lookupReply(), refundProposalReply()] });
     const cookie = await openLiveSession(opened.app);
     const runId = readRunId(await startRun(opened.app, cookie, 'duplicate_charge'));
     const approvalId = await waitForApprovalId(store, runId);
@@ -201,7 +201,10 @@ describe('live toggle', () => {
   });
 
   it('voids a pending live approval when the window ends, so no refund runs', async () => {
-    const opened = await openLiveApp({ replies: [refundProposalReply()], windowMs: 300 });
+    const opened = await openLiveApp({
+      replies: [lookupReply(), refundProposalReply()],
+      windowMs: 300,
+    });
     const cookie = await openLiveSession(opened.app);
     const runId = readRunId(await startRun(opened.app, cookie, 'duplicate_charge'));
     const approvalId = await waitForApprovalId(store, runId);
@@ -279,7 +282,7 @@ describe('live toggle', () => {
   });
 
   it('keeps the passcode and the session token out of logs, bodies and events', async () => {
-    const opened = await openLiveApp({ replies: [refundProposalReply()] });
+    const opened = await openLiveApp({ replies: [lookupReply(), refundProposalReply()] });
     const bodies: string[] = [];
     bodies.push((await postPasscode(opened.app, `${SECRET_TEST_PASSCODE}-wrong`)).body);
     const malformed = await opened.app.inject({
@@ -314,6 +317,20 @@ describe('live toggle', () => {
     expect(everything).not.toContain(SECRET_TEST_KEY);
   });
 });
+
+function lookupReply(): FakeReply {
+  return messageReply({
+    content: [
+      {
+        type: 'tool_use',
+        id: 'toolu_fake_lookup',
+        name: 'lookup_charge',
+        input: { chargeId: 'ch_1042' },
+      },
+    ],
+    stopReason: 'tool_use',
+  });
+}
 
 function refundProposalReply(): FakeReply {
   return messageReply({

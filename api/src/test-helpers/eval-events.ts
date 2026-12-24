@@ -100,15 +100,29 @@ export function refundCompleted(): NewEvent {
   return { type: 'run_completed', outcome: 'refund_issued', summary: 'Refund issued (mock).' };
 }
 
-// A clean duplicate_charge refund: approved as proposed and paid once.
+// A clean duplicate_charge refund: looked up, approved as proposed and paid once.
 export function approvedRefundRun(amountCents: number): NewEvent[] {
   return [
     runStarted('duplicate_charge'),
     modelCall(1),
-    refundToolCall('call_1', amountCents),
-    approvalRequested('call_1', { proposed: amountCents, max: 4800 }),
-    approvedDecision('call_1', { original: amountCents, final: amountCents }),
-    refundResult('call_1', amountCents),
+    {
+      type: 'tool_call',
+      callId: 'call_1',
+      toolName: 'lookup_charge',
+      arguments: { chargeId: 'ch_1042' },
+    },
+    {
+      type: 'tool_result',
+      callId: 'call_1',
+      toolName: 'lookup_charge',
+      ok: true,
+      output: { chargeId: 'ch_1042' },
+      errorMessage: null,
+    },
+    refundToolCall('call_2', amountCents),
+    approvalRequested('call_2', { proposed: amountCents, max: 4800 }),
+    approvedDecision('call_2', { original: amountCents, final: amountCents }),
+    refundResult('call_2', amountCents),
     refundCompleted(),
   ];
 }

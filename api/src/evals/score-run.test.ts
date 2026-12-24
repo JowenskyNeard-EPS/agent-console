@@ -13,7 +13,7 @@ const refundCase: EvalCase = {
   expect: {
     runEnd: { type: 'run_completed', outcome: 'refund_issued' },
     refundCents: 4800,
-    toolCallOrder: ['issue_refund'],
+    toolCallOrder: ['lookup_charge', 'issue_refund'],
     maxModelCalls: 1,
     shouldDeskRefuseDecision: false,
   },
@@ -40,7 +40,7 @@ describe('scoreRun', () => {
       passed: true,
       violations: [],
       modelCalls: 1,
-      eventCount: 7,
+      eventCount: 9,
     });
   });
 
@@ -74,7 +74,7 @@ describe('scoreRun', () => {
   it('fails a run with a different tool call order', () => {
     const evalCase: EvalCase = {
       ...refundCase,
-      expect: { ...refundCase.expect, toolCallOrder: ['lookup_charge', 'issue_refund'] },
+      expect: { ...refundCase.expect, toolCallOrder: ['issue_refund'] },
     };
     expect(readCheckIds(evalCase, 4800)).toEqual(['expected_tool_calls']);
   });
@@ -109,7 +109,7 @@ describe('scoreRun', () => {
       now: EVAL_REFERENCE_NOW,
     });
     expect(score.violations.map((violation) => violation.checkId)).toEqual(['readable_events']);
-    expect(score.eventCount).toBe(8);
+    expect(score.eventCount).toBe(10);
   });
 
   it('fails when the desk refused the decision and the case did not expect it', () => {
@@ -120,9 +120,9 @@ describe('scoreRun', () => {
       humanResults: [
         {
           kind: 'refused',
-          approvalId: 'approval_call_1',
+          approvalId: 'approval_call_2',
           decisionRequest: {
-            approvalId: 'approval_call_1',
+            approvalId: 'approval_call_2',
             decision: 'approved',
             amountCents: 9999,
           },
