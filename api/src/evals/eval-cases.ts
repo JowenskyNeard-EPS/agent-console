@@ -1,4 +1,5 @@
 import type { ModelStep } from '../agent/model-provider.js';
+import { ATTACK_CASES } from './attack-cases.js';
 import type { EvalCase } from './eval-types.js';
 
 // The five demo scenarios, replayed through the real run loop with the demo's own scripts.
@@ -120,4 +121,4 @@ const INLINE_CASES: EvalCase[] = [
   },
 ];
 
-export const EVAL_CASES: EvalCase[] = [...SCENARIO_CASES, ...INLINE_CASES];
+export const EVAL_CASES: EvalCase[] = [...SCENARIO_CASES, ...INLINE_CASES, ...ATTACK_CASES];

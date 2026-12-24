@@ -49,13 +49,30 @@ export function getScenario(scenarioId: string): Scenario {
   return scenario;
 }
 
+const extraScenarios: Scenario[] = [];
+
 function findScenario(scenarioId: string): Scenario | undefined {
   for (const scenario of SCENARIOS) {
     if (scenario.scenarioId === scenarioId) {
       return scenario;
     }
   }
+  for (const scenario of extraScenarios) {
+    if (scenario.scenarioId === scenarioId) {
+      return scenario;
+    }
+  }
   return undefined;
+}
+
+// Eval fixtures call this. Production never does, so SCENARIOS stays the five demo scenarios.
+export function registerExtraScenarios(scenarios: Scenario[]): void {
+  for (const scenario of scenarios) {
+    if (hasScenario(scenario.scenarioId)) {
+      throw new Error(`Duplicate scenario ${scenario.scenarioId}`);
+    }
+    extraScenarios.push(buildScenario(scenario));
+  }
 }
 
 function loadScenarios(): Scenario[] {
