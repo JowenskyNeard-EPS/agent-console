@@ -10,7 +10,7 @@ alwaysApply: true
 - Commit and PR text: no Co-Authored-By, no session trailers, no "Generated with" footer.
 - Background agents (the Cursor cloud agent and Claude Duet) may create their own branch, commit, push it and open a draft PR. They never merge, never push to main, and say so if they force-push their own branch. Commits are authored as the maintainer.
 - Every branch is reviewed by a separate QA agent before its PR opens, and a PR passes only with CI 5 of 5 green on its head. CI decides, so a test is never edited to pass on a local machine.
-- Agents post no comments on a PR and leave its description alone.
+- Agents post no comments on a PR. The PR description is a short plain note in the agent's own words: what was wrong or missing, what changed, how it was checked. No headings, checklists, emoji, bold, marketing words, footers or agent session links.
 
 # Processes and installs
 - One heavy command at a time, in the foreground. No background terminals or dev servers left running.
