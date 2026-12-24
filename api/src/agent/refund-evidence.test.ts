@@ -141,8 +141,10 @@ function chargeCall(
   chargeId: string,
   amountCents?: number,
 ): ModelStep {
-  const toolArguments = amountCents === undefined ? { chargeId } : { chargeId, amountCents };
-  return { kind: 'tool_call', toolName, arguments: toolArguments };
+  if (amountCents === undefined) {
+    return { kind: 'tool_call', toolName, arguments: { chargeId } };
+  }
+  return { kind: 'tool_call', toolName, arguments: { chargeId, amountCents } };
 }
 
 // One step per model call, in order.
