@@ -35,7 +35,7 @@ Run from the repo root. Node.js 24 (`.nvmrc`).
 - Never send exception text or unreadable-event reasons to a client.
 - No secrets in the repo; `.env` files are gitignored (only `.env.example` is tracked).
 - Explicit variable names and simple code; see `.cursor/rules/20-code-style.mdc`.
-- One task per branch; main is protected. Only the maintainer merges and installs dependencies. Cursor never runs git. A background agent (Claude Duet) may create a branch, push it and open a PR; it never pushes to main, and it says so in the PR if it force-pushes its own branch. Every PR gets a QA review before merge.
+- One task per branch; main is protected and needs a PR with CI verify and e2e green. Only the maintainer merges and installs dependencies. The Cursor editor never runs git at the laptop, while background agents (the Cursor cloud agent and Claude Duet) may create a branch, push it and open a draft PR, never push to main, and say so if they force-push their own branch. Every PR is reviewed by a separate QA agent before it opens, and passes only with CI 5 of 5 green on its head. CI (Linux, Node from .nvmrc) decides, so a test is never edited to pass on a local machine. Agents leave PR comments and descriptions alone.
 - Run e2e in chromium, firefox and webkit before merging UI changes.
 
 ## Status
@@ -60,7 +60,7 @@ Merged:
 
 UX polish (case card, select chevron, eased motion, approval card in view), the same-width scenario dropdown (`web/src/components/Select.tsx`), the mobile header's shared right edge (status pill, Dark button and first tab row) and the approval honesty fixes (the refund row reads "Refund proposed" while waiting; an over-limit proposal disables Approve and steers to Edit amount, prefilled with the maximum) are merged. Next: final deploy.
 
-Scripted evals: `npm run eval` scores every case through the real run loop (`api/src/evals/`, `docs/evals.md`). Live-model evals are the next evals PR.
+Scripted evals: `npm run eval` scores every case through the real run loop (`api/src/evals/`, `docs/evals.md`). `npm run eval:live` is a hand-run command that plays the real model, needs `--model` and `--max-spend-usd`, spends real money, is never part of CI, and is documented in docs/evals.md.
 
 ## Key decisions
 
@@ -83,4 +83,4 @@ Scripted evals: `npm run eval` scores every case through the real run loop (`api
 - `docs/ux.md`: screen behavior.
 - `docs/api.md`: routes and stream format.
 - `.cursor/rules/`: coding rules.
-- `docs/live-provider.md`: the live provider task brief. Read it before starting that task; it lists what you may and may not do.
+- `docs/evals.md`: eval cases, invariants and the live runner.
