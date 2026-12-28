@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 
 const PIN_THRESHOLD_PX = 48;
 
@@ -14,11 +14,15 @@ export function usePinnedScroll(
   endRef: RefObject<HTMLDivElement | null>,
 ): PinnedScroll {
   const [isPinned, setIsPinned] = useState(true);
+  // The log content when the page loaded. Nothing new has arrived yet, so scrolling then would
+  // only move the page under the reader (and under a click that is about to land).
+  const scrolledKeyRef = useRef(scrollKey);
 
   useEffect(() => {
-    if (!isPinned) {
+    if (!isPinned || scrolledKeyRef.current === scrollKey) {
       return;
     }
+    scrolledKeyRef.current = scrollKey;
     scrollToEnd(endRef.current);
   }, [isPinned, scrollKey, endRef]);
 
