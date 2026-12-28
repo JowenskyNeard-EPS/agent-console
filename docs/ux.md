@@ -298,7 +298,7 @@ Tab order: skip link, theme control (System, Light, Dark), scenario picker, prim
 - New trace rows, run-area messages and tool rows that arrive after the page has rendered enter with a short fade and a 6px rise, plus a brief highlight that fades out. Rows present at first render, on reload, resume or replay do not animate. A run that ended while the page was closed shows its final state with no animation.
 - The approval card enters with a short fade and rise. It has no exit animation.
 - The status pill eases its background, border and text color when the state changes. Buttons, the scenario field and text inputs ease hover, active and focus-ring colors.
-- Auto-scroll when pinned to the bottom, and "Jump to latest", scroll smoothly. Under `prefers-reduced-motion` they jump instantly.
+- Auto-scroll when pinned to the bottom, and "Jump to latest", scroll smoothly. Under `prefers-reduced-motion` they jump instantly. Auto-scroll starts only when run content arrives after the first render, so opening the page does not move it under the reader on a phone. Content that arrives after that, including the events a reload replays, still scrolls.
 - Streaming text appends in place without animation. The spinner and any pulse stop under `prefers-reduced-motion`.
 - Under `prefers-reduced-motion: reduce`, the app uses no animations or transitions, including the state map, and scroll is instant.
 - Reserved space: the run area has a minimum height of 24rem, and the approval card sits in the same flow so its arrival does not shift the header, case card or primary slot.
