@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { usePinnedScroll } from './usePinnedScroll.js';
 
@@ -28,6 +28,28 @@ describe('usePinnedScroll', () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
 
     rerender({ scrollKey: 'thinking-key' });
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits while the reader is scrolled up, then scrolls once when they come back down', () => {
+    const { scrollerRef, endRef, scrollIntoView } = makeRefs();
+    const scroller = scrollerRef.current;
+    Object.defineProperty(scroller, 'scrollHeight', { value: 1000 });
+    Object.defineProperty(scroller, 'clientHeight', { value: 400 });
+    const { result, rerender } = renderHook(
+      ({ scrollKey }: { scrollKey: string }) => usePinnedScroll(scrollKey, scrollerRef, endRef),
+      { initialProps: { scrollKey: 'idle-key' } },
+    );
+
+    scroller.scrollTop = 0;
+    act(() => result.current.onScroll());
+    expect(result.current.showJump).toBe(true);
+    rerender({ scrollKey: 'thinking-key' });
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    scroller.scrollTop = 600;
+    act(() => result.current.onScroll());
+    expect(result.current.showJump).toBe(false);
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
   });
 });

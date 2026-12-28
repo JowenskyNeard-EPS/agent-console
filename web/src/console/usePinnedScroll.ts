@@ -14,8 +14,9 @@ export function usePinnedScroll(
   endRef: RefObject<HTMLDivElement | null>,
 ): PinnedScroll {
   const [isPinned, setIsPinned] = useState(true);
-  // The log content when the page loaded. Nothing new has arrived yet, so scrolling then would
-  // only move the page under the reader (and under a click that is about to land).
+  // The log content last scrolled for, starting with the content at first render. Nothing new has
+  // arrived at first render, so scrolling then would only move the page under the reader (and
+  // under a click that is about to land).
   const scrolledKeyRef = useRef(scrollKey);
 
   useEffect(() => {
